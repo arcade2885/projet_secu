@@ -50,6 +50,7 @@ Tout est déjà utilisé en TP — l'examen n'introduit aucun outil nouveau.
 
 | Objectif | Paquets / commandes | Partie |
 |---|---|---|
+| Labo conteneurs | `docker.io` + plugin `docker compose` (`apt install docker-compose-v2`) | Toutes |
 | Scan réseau | `nmap` (avec scripts NSE), `redis-tools` (`redis-cli`) | B |
 | Énumération services | `smbclient`, client MySQL/MariaDB, `snmp` + `snmpwalk` | B |
 | Analyse de captures | `wireshark`, `tshark` | C |
