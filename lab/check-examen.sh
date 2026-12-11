@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# =============================================================================
+# Vérification de bout en bout de l'environnement d'examen — outil PROF (et test blanc).
+# À lancer APRÈS « docker compose up -d », en laissant ~90 s à MySQL/Samba.
+#   cd lab && bash check-examen.sh          (utilisateur du groupe docker, sans sudo)
+# Sort avec un code non nul si une vérification obligatoire échoue → prêt = exit 0.
+# =============================================================================
+set -u
+LAB="$(cd "$(dirname "$0")" && pwd)"
+cd "$LAB"
+
+pass=0; fail=0; warn=0
+ok()   { echo "  [OK] $1"; pass=$((pass+1)); }
+ko()   { echo "  [!!] $1"; fail=$((fail+1)); }
+avert(){ echo "  [..] $1"; warn=$((warn+1)); }
+
+echo "== 1. Outils de la VM (tableau §2 de 01-environnement.md) =="
+for c in docker nmap tshark exiftool binwalk zbarimg smbclient redis-cli mysql snmpwalk curl; do
+    command -v "$c" >/dev/null && ok "outil : $c" || ko "outil manquant : $c (voir §2 de 01-environnement.md)"
+done
+for c in john searchsploit burpsuite; do   # bonus d'examen : absence = avertissement seulement
+    command -v "$c" >/dev/null && ok "outil bonus : $c" || avert "outil bonus absent : $c (non bloquant)"
+done
+
+echo "== 2. Conteneurs =="
+if ! docker info >/dev/null 2>&1; then
+    ko "démon Docker injoignable (groupe docker actif ? VM démarrée ?) — la suite a besoin de Docker"
+else
+    running="$(docker compose ps --status running --services | tr '\n' ' ')"
+    for s in acme-site web ssh redis silent smb db snmp juice; do
+        grep -qw "$s" <<<"$running" && ok "conteneur up : $s" || ko "conteneur pas up : $s (docker compose ps / logs)"
+    done
+    h="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{end}}' examen-smb 2>/dev/null)"
+    [ "$h" = "healthy" ] && ok "Samba healthy" || ko "Samba pas encore healthy (état : ${h:-?}) — attendre ~90 s et relancer"
+fi
+
+echo "== 3. Services HTTP de l'hôte =="
+code="$(curl -s -o /tmp/_acme.html -w '%{http_code}' -m 5 http://localhost:8080/ || echo 000)"
+[ "$code" = "200" ] && ok "site ACME (partie A) : HTTP 200" || ko "site ACME : HTTP $code"
+grep -qi acme /tmp/_acme.html 2>/dev/null && ok "site ACME : contenu reconnu" || ko "site ACME : contenu inattendu (montage cibles/site ?)"
+code="$(curl -s -o /tmp/_juice.html -w '%{http_code}' -m 10 http://localhost:3000/ || echo 000)"
+[ "$code" = "200" ] && ok "Juice Shop (partie D) : HTTP 200" || ko "Juice Shop : HTTP $code"
+grep -qi juice /tmp/_juice.html 2>/dev/null && ok "Juice Shop : contenu reconnu" || ko "Juice Shop : contenu inattendu"
+
+echo "== 4. Cibles de la partie B (réseaux Docker, non publiées sur l'hôte) =="
+curl -s -m 5 http://172.21.0.10/ | grep -qi '<' && ok "web httpd 172.21.0.10:80" || ko "web httpd 172.21.0.10:80 injoignable"
+redis-cli -h 172.21.0.13 ping 2>/dev/null | grep -q PONG && ok "redis 172.21.0.13:6379 (PONG)" || ko "redis 172.21.0.13:6379 injoignable"
+timeout 3 bash -c '</dev/tcp/172.21.0.11/22' 2>/dev/null && ok "ssh 172.21.0.11:22" || ko "ssh 172.21.0.11:22 injoignable"
+timeout 3 bash -c '</dev/tcp/172.22.0.12/3306' 2>/dev/null && ok "mysql 172.22.0.12:3306" || ko "mysql 172.22.0.12:3306 injoignable (démarre en ~90 s)"
+if smbclient //172.22.0.13/public -N -c 'dir' >/dev/null 2>&1 \
+   || smbclient //172.22.0.13/public -U 'guest%' -c 'dir' >/dev/null 2>&1; then
+    ok "smb 172.22.0.13 (partage public invité)"
+else
+    ko "smb 172.22.0.13 : partage public inaccessible en invité"
+fi
+comm="$(basename "$(ls "$LAB"/cibles/snmp/*.snmprec 2>/dev/null | head -n1)" .snmprec)"
+if [ -n "$comm" ]; then
+    snmpwalk -v2c -c "$comm" -n 3 172.22.0.14 system >/dev/null 2>&1 && ok "snmp 172.22.0.14:161 (communauté testée : $comm)" || ko "snmp 172.22.0.14:161 injoignable avec la communauté des cibles"
+else
+    ko "fichier .snmprec introuvable dans cibles/snmp — impossible de tester le SNMP"
+fi
+
+echo "== 5. Mode CTF (partie D) =="
+docker compose logs juice 2>&1 | grep -qi "ctf validated" && ok "Juice Shop démarré en mode CTF" || ko "mode CTF non détecté dans les logs juice (NODE_ENV=ctf ?)"
+if [ -n "${EXAM_CTF_KEY:-}" ]; then
+    python3 "$LAB/juice_ctf_codes.py" >/dev/null 2>&1 && ok "codes de session calculables — les voici pour la copie prof :" || ko "juice_ctf_codes.py a échoué (python3 dispo ?)"
+    [ "$fail" -eq 0 ] && python3 "$LAB/juice_ctf_codes.py" | sed 's/^/       /'
+else
+    avert "EXAM_CTF_KEY non exportée : codes non affichés (normal hors session d'examen)"
+fi
+
+echo "== 6. Captures de la partie C =="
+for f in capture-arp-telnet.pcap capture-dns.pcap capture-synflood.pcap; do
+    p="$LAB/captures/$f"
+    if [ -s "$p" ] && tshark -r "$p" -c 1 >/dev/null 2>&1; then
+        ok "capture lisible par Wireshark/tshark : $f"
+    else
+        ko "capture absente ou illisible : $f (relancer : python3 make_pcaps.py --seed N)"
+    fi
+done
+
+echo ""
+echo "== Résultat : $pass vérifications OK, $fail problème(s), $warn avertissement(s) =="
+if [ "$fail" -eq 0 ]; then echo "ENVIRONNEMENT PRÊT."; exit 0; else echo "Corriger les [!!] avant de lancer l'examen."; exit 1; fi

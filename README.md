@@ -32,6 +32,7 @@ project_examen/
 │   ├── docker-compose.yml     ← environnement d'examen complet et autonome (cibles TP embarquées)
 │   ├── cibles/                ← copies conformes des cibles validées en TP1/TP2 (site, web, ssh, smb, db, snmp)
 │   ├── prep-vm.sh             ← prépare la VM Kali UNE fois avant le snapshot « examen-base »
+│   ├── check-examen.sh        ← vérifie l'environnement complet (conteneurs, cibles, CTF, PCAP) → exit 0 = prêt
 │   ├── make_pcaps.py          ← génère les 3 PCAP de la partie C (à lancer une fois par le prof)
 │   └── juice_ctf_codes.py     ← calcule les codes CTF de la session pour la copie prof (partie D)
 └── solution/
@@ -54,6 +55,7 @@ export EXAM_CTF_KEY="$(openssl rand -hex 16)"         # clé CTF de la SESSION (
 docker compose up -d          # premier lancement : ~2 Go d'images à tirer — À FAIRE AVANT le confinement réseau
 python3 juice_ctf_codes.py    # codes attendus des défis → recopier dans la copie prof
 docker compose ps             # tout doit être Up ; MySQL/Samba ~90 s au premier démarrage
+bash check-examen.sh          # audit complet automatisé (conteneurs, cibles, CTF, PCAP) → « PRÊT »
 
 # 3. Vérifier que l'examen est bien étanche (le pare-feu examen bloque tout sortant)
 curl -m 5 https://example.com && echo "FUITRE — corriger le pare-feu" || echo "OK hors-ligne"
