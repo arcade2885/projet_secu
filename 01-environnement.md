@@ -35,8 +35,16 @@ clonage de portail ne s'évalue pas sans victime ni réseau).
 
 ## 2. Programmes installés dans la VM d'examen
 
-Base : Kali à jour, préparée **avant** le confinement. Tout est déjà utilisé en TP — l'examen
-n'introduit aucun outil nouveau.
+**Choix d'architecture : Kali standard + script de préparation + snapshot — pas de VM custom.**
+Justifications : tous les outils ci-dessous sont dans les dépôts Kali, et l'environnement reste
+exactement celui des TP (zéro surprise pour l'étudiant) ; une image sur mesure ajouterait de la
+maintenance sans bénéfice pédagogique. Ce qui fait « la VM d'examen », c'est son état préparé,
+pas sa base : lancer `lab/prep-vm.sh` une fois avec Internet (installe les paquets, tire ~2,4 Go
+d'images, génère les PCAP, met à jour exploit-db), vérifier que les 4 parties fonctionnent, puis
+prendre un snapshot « examen-base ». Chaque session repart de ce snapshot, et le prof régénère
+les variantes de session (seed + clé CTF).
+
+Tout est déjà utilisé en TP — l'examen n'introduit aucun outil nouveau.
 
 | Objectif | Paquets / commandes | Partie |
 |---|---|---|
@@ -64,10 +72,18 @@ Justification :
 - Cohérent avec l'énoncé du cours : « sans accès à Internet » = la contrainte est **testée**, pas
   supposée (d'où le contrôle `curl -m 5 https://example.com` qui doit échouer, cf. README).
 
-Exemple de mise en œuvre sur la VM hôte de salle (appliqué par le prof ou le script de session) :
+Mise en œuvre — **le confinement ne doit pas dépendre de la VM** : les étudiants y ont `sudo`,
+ils pourraient effacer des règles iptables posées à l'intérieur. La barrière réelle est donc
+**externe au système invité**, dans cet ordre :
+
+1. **Aucun adaptateur Internet sur la VM pendant l'examen** (VirtualBox : adaptateur 1 en
+   « Réseau interne » ou débranché). Tout le labo tourne en boucle locale et bridges Docker
+   internes à la VM — une carte réseau sortante n'est *utilitaire pour rien*, son absence est donc
+   gratuite et non contournable depuis l'invité.
+2. En complément (étudiants sans `sudo`, ou VM avec adaptateur ponté) : les règles sur l'hôte de salle.
 
 ```bash
-# Tout bloquer sauf les réseaux du labo et la boucle locale
+# Sur la VM ou l'hôte de salle — ceinture + bretelles, cf. point 1 ci-dessus
 sudo iptables -P FORWARD DROP
 sudo iptables -A INPUT  -i br-+ -j ACCEPT        # bridges Docker du labo
 sudo iptables -A OUTPUT -d 127.0.0.0/8,172.21.0.0/16,172.22.0.0/16 -j ACCEPT
@@ -77,3 +93,31 @@ sudo iptables -A OUTPUT -j DROP
 
 *(Le seul assouplissement défendable : NTP pour l'horloge — inutile ici, les horodatages des traces
 n'appartiennent pas à la notation.)*
+
+## 4. Distribution du projet aux étudiants (sans Internet)
+
+Le pare-feu bloque **Internet** (sorties WAN), pas le réseau local du labo : récupérer le dépôt
+d'examen ne demande donc aucun site autorisé — la liste du §3 reste vide. Trois modes, par ordre
+de préférence :
+
+1. **Projet déjà présent dans la VM (mode nominal)** — `git clone` du dépôt **directement dans la
+   VM Kali pendant la préparation**, tant qu'elle a encore Internet (le pare-feu ne s'applique que
+   pendant l'examen), puis snapshot « examen-base ». En début de session les étudiants n'ont rien à
+   récupérer ; les variantes se régénèrent en local (`make_pcaps.py --seed N` + `EXAM_CTF_KEY`),
+   sans réseau. (À défaut de connexion sur la VM : copie du dossier par clé USB ou dossier partagé.)
+2. **Serveur git local sur le LAN** — solution si l'examen était déployé à l'échelle de la salle
+   (un dépôt par groupe avec ses variantes, clonable en début de session) :
+   ```bash
+   # Machine du prof (dépôts dans /srv/git ; VMs et prof sur le même « réseau interne » VirtualBox) :
+   git daemon --reuseaddr --base-path=/srv/git --export-all --enable=receive-pack &
+   # Côté étudiant :
+   git clone git://<IP-du-prof>/projet-examen.git    # push possible pour le rendu (receive-pack)
+   ```
+   `git daemon` est fourni par le paquet `git` ; seul le port 9418 doit être ouvert **entre machines
+   du labo** (jamais vers l'extérieur). Variante avec interface web et comptes : conteneur `gitea/gitea`.
+3. **Bundle git hors-ligne** — sans LAN fiable : sur une machine connectée,
+   `git bundle create examen.bundle --all`, transfert par clé USB ou dossier partagé VirtualBox,
+   puis côté VM `git clone /chemin/examen.bundle projet-examen`. Un bundle contient tout l'historique.
+
+Dans les trois cas le contrôle d'étanchéité reste valable : `curl -m 5 https://example.com` doit
+échouer — un serveur git local n'est pas un site Internet.

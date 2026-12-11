@@ -30,6 +30,7 @@ project_examen/
 ├── 03-bareme.md               ← barème, grille, mapping séances ↔ objectifs ↔ missions
 ├── lab/
 │   ├── docker-compose.yml     ← environnement d'examen complet (réutilise les cibles validées des TPs)
+│   ├── prep-vm.sh             ← prépare la VM Kali UNE fois avant le snapshot « examen-base »
 │   ├── make_pcaps.py          ← génère les 3 PCAP de la partie C (à lancer une fois par le prof)
 │   └── juice_ctf_codes.py     ← calcule les codes CTF de la session pour la copie prof (partie D)
 └── solution/
@@ -37,6 +38,10 @@ project_examen/
 ```
 
 ## Démarrer l'environnement d'examen (prof ou test blanc)
+
+VM neuve ? lancer d'abord `bash lab/prep-vm.sh` une fois avec Internet (paquets + images +
+PCAP + exploit-db), puis snapshot « examen-base » — cf. §2 de `01-environnement.md`. Ensuite,
+à chaque session :
 
 ```bash
 # 1. Générer les captures une fois pour toutes (nécessite scapy : sudo apt install python3-scapy)
@@ -54,11 +59,12 @@ curl -m 5 https://example.com && echo "FUITRE — corriger le pare-feu" || echo 
 
 ## Checklist avant le blanc (semaine de révision)
 
-- [ ] `docker compose up -d` depuis une VM propre → les 4 parties sont faisables sans Internet
+- [ ] `bash lab/prep-vm.sh` sur une Kali neuve → snapshot « examen-base » → les 4 parties sont faisables sans Internet (VM sans adaptateur sortant)
 - [ ] Chronométrer chaque partie en faisant soi-même le sujet (cible : finir avec 10 min de marge)
 - [ ] Vérifier que chaque question a une réponse **vérifiable en 30 s** dans le corrigé
 - [ ] Tester le blocage pare-feu (commande ci-dessus) + vérifier `searchsploit` hors ligne
 - [ ] Générer une **variante** (voir `solution/corrige.md`) pour que deux groupes ne planchent pas sur des données identiques
+- [ ] `git clone` du dépôt dans la VM Kali **avant** le confinement réseau (§4 de `01-environnement.md`)
 
 ## Préparation de l'entretien (10-15 min)
 
