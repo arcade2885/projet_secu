@@ -1,0 +1,3 @@
+# Générés par les scripts prof — ne jamais pousser (les fiches contiennent les correctifs)
+lab/captures/*.pcap
+lab/fiche-session-*.txt
