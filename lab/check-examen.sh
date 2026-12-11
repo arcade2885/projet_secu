@@ -55,7 +55,8 @@ else
 fi
 comm="$(basename "$(ls "$LAB"/cibles/snmp/*.snmprec 2>/dev/null | head -n1)" .snmprec)"
 if [ -n "$comm" ]; then
-    snmpwalk -v2c -c "$comm" -n 3 172.22.0.14 system >/dev/null 2>&1 && ok "snmp 172.22.0.14:161 (communauté testée : $comm)" || ko "snmp 172.22.0.14:161 injoignable avec la communauté des cibles"
+    # OID numérique (les alias MIB type « system » sont désactivés par défaut sur Debian/Kali)
+    snmpwalk -t 2 -r 1 -v2c -c "$comm" 172.22.0.14 1.3.6.1.2.1.1 >/dev/null 2>&1 && ok "snmp 172.22.0.14:161 (communauté testée : $comm)" || ko "snmp 172.22.0.14:161 injoignable avec la communauté des cibles"
 else
     ko "fichier .snmprec introuvable dans cibles/snmp — impossible de tester le SNMP"
 fi
