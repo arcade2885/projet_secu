@@ -140,7 +140,7 @@ nopen="$(nmap -Pn -p 22,80,443,139,445,3306,6379 -oG - 172.21.0.14 2>/dev/null |
 smbclient //172.22.0.13/public -N -c 'get policy.txt '"$TMP"'/policy.txt' >/dev/null 2>&1
 grep -q 'adminservice' "$TMP/policy.txt" 2>/dev/null \
     && ok "B2 policy.txt (SMB public) mentionne le compte de sauvegarde adminservice" || ko "B2 policy.txt absent/sans mention d'adminservice"
-# Chaîne complète du second constat, telle que l'étudiant doit la refaire :
+# Chaîne complète du constat B2 (le seul attendu), telle que l'étudiant doit la refaire :
 # note laissée sur le partage public → compte applicatif RH → secret de backup en clair.
 smbclient //172.22.0.13/public -N -c 'get it-migration-note.txt '"$TMP"'/note.txt' >/dev/null 2>&1
 db_u="$(sed -n 's/^[[:space:]]*user:[[:space:]]*\([A-Za-z0-9_.-]*\).*/\1/p' "$TMP/note.txt" 2>/dev/null | head -1)"
@@ -210,24 +210,16 @@ else
     else
         ko "C1 flux Telnet : identifiants non extraits (payload illisible)"
     fi
-    # NB : quand un paquet porte plusieurs enregistrements (réponse + glue), tshark sépare les
-    # valeurs par des virgules dans le même champ d'où les comparaisons par regex, pas ==.
-    c2="$(tshark -r "$P/capture-dns.pcap" -Y 'dns.flags.response==1' -T fields -e dns.a -e dns.resp.ttl -e dns.ns 2>/dev/null)"
-    legit="$(awk -F'\t' '$1 ~ /(^|,)203\.0\.113\.10(,|$)/ && $2 ~ /^300([,.]|$)/ {print; exit}' <<<"$c2")"
-    [ -n "$legit" ] \
-        && ok "C2 réponse DNS légitime observée avant l'attaque (203.0.113.10, TTL 300)" || ko "C2 réponse légitime (203.0.113.10/300) absente"
-    poisoned="$(awk -F'\t' '$1 ~ /(^|,)10\.9\.0\.2(,|$)/ && $2+0>300 && $3 ~ /attacker\.example/ {split($2,a,","); print a[1]" "$3; exit}' <<<"$c2")"
-    [ -n "$poisoned" ] && ok "C2 réponse empoisonnée : A=10.9.0.2, TTL $poisoned" || ko "C2 réponse empoisonnée (10.9.0.2, TTL fort, NS attaquant) absente"
     syn="$(tshark -r "$P/capture-synflood.pcap" -Y 'tcp.flags.syn==1 && tcp.flags.ack==0 && tcp.dstport==80' -T fields -e ip.src -e eth.src 2>/dev/null)"
     n_syn="$(grep -c . <<<"$syn")"; n_src="$(cut -f1 <<<"$syn" | sort -u | grep -c .)"; n_mac="$(cut -f2 <<<"$syn" | sort -u | grep -c .)"
     { [ "$n_syn" -ge 400 ] && [ "$n_src" -ge 100 ] && [ "$n_mac" -ge 100 ]; } \
-        && ok "C3 flood : $n_syn SYN sans ACK, $n_src sources et $n_mac MAC usurpées distinctes" \
-        || ko "C3 flood : SYN=$n_syn sources=$n_src macs=$n_mac (attendu ≥400/≥100/≥100)"
+        && ok "C2 flood : $n_syn SYN sans ACK, $n_src sources et $n_mac MAC usurpées distinctes" \
+        || ko "C2 flood : SYN=$n_syn sources=$n_src macs=$n_mac (attendu ≥400/≥100/≥100)"
     v_syn="$(tshark -r "$P/capture-synflood.pcap" -Y 'ip.src==10.9.0.3 && tcp.flags.syn==1 && tcp.flags.ack==0' 2>/dev/null | grep -c .)"
     v_sa="$(tshark -r "$P/capture-synflood.pcap" -Y 'ip.src==10.9.0.4 && ip.dst==10.9.0.3 && tcp.flags.syn==1 && tcp.flags.ack==1' 2>/dev/null | grep -c .)"
     { [ "$v_syn" -ge 3 ] && [ "$v_sa" -le 1 ]; } \
-        && ok "C3 client légitime : $v_syn SYN réémis, $v_sa seul SYN-ACK (file pleine = déni)" \
-        || ko "C3 client légitime : SYN=$v_syn SYN-ACK=$v_sa (attendu ≥3 / ≤1)"
+        && ok "C2 client légitime : $v_syn SYN réémis, $v_sa seul SYN-ACK (file pleine = déni)" \
+        || ko "C2 client légitime : SYN=$v_syn SYN-ACK=$v_sa (attendu ≥3 / ≤1)"
 fi
 
 # ---------------------------------------------------------------- Partie D ----
@@ -291,7 +283,7 @@ except Exception:
     print("0")
 PY
 )"
-[ "$ch" = "1" ] && ok "D2 défis « Login Admin », « Manipulate Basket », « Payback Time » présents côté serveur" || ko "D2 noms de défis introuvables dans /api/Challenges"
+[ "$ch" = "1" ] && ok "Défis « Login Admin » (D1), « Manipulate Basket » et « Payback Time » (bonus) présents côté serveur" || ko "noms de défis introuvables dans /api/Challenges"
 # La clé qui compte est celle de l'INSTANCE en cours : ce sont les codes que verra l'étudiant. Un shell
 # où une EXAM_CTF_KEY d'une session précédente est encore exportée afficherait des codes faux à recopier.
 live_key="$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' examen-juice 2>/dev/null \
@@ -311,10 +303,6 @@ if [ -n "$use_key" ]; then
 else
     avert "EXAM_CTF_KEY introuvable (ni dans le shell, ni dans l'instance) : codes CTF non vérifiés"
 fi
-
-# QCM statique
-echo "== QCM (statique, aucune dépendance à l'environnement) =="
-echo "  clé du corrigé : 1-b · 2-a · 3-b · 4-b · 5-b · 6-a"
 
 echo ""
 echo "== Résultat : $pass réponses vérifiées, $fail problème(s), $warn avertissement(s) =="

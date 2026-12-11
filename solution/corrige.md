@@ -6,7 +6,7 @@ la copie prof avant la session.
 
 ## Partie A — OSINT (site local `http://localhost:8080`)
 
-Trouvailles acceptées (5 attendues, au choix parmi) — *les valeurs exactes changent si la copie du
+Trouvailles acceptées (4 attendues, au choix parmi) — *les valeurs exactes changent si la copie du
 site a été éditée à la main avant session (variante optionnelle)* :
 
 | Information | Source | Méthode | Volontaire ? |
@@ -54,9 +54,7 @@ Redis : port non inclus dans les 1000 ports par défaut de nmap. `.14` LAN : son
 **UDP**, un scan TCP ne le voit pas (et `.14` DMZ est volontairement sans service → nuance
 « éteint/muet ≠ absent »).
 
-**B2 — constats attendus :**
-- *Sans identifiant* : Redis `172.21.0.13:6379` répond `INFO` **sans mot de passe** (`redis-cli -h … INFO`) ;
-  ou SMB `public` accessible en invité (`smbclient //…/public -N`). Condition : accès réseau seul.
+**B2 — constat attendu (UN seul constat : la chaîne SMB → MySQL du LAN `172.22.0.0/24`) :**
 - *Secret découvert* (chaîne à deux maillons, entièrement découvrable) : `policy.txt` (SMB public) annonce des
   sauvegardes nocturnes sous `adminservice`, et `it-migration-note.txt` (même partage, laissée « par erreur »)
   donne le **compte applicatif RH** en clair → ce compte permet de lire la table `system_config`, qui contient
@@ -73,15 +71,20 @@ Redis : port non inclus dans les 1000 ports par défaut de nmap. `.14` LAN : son
   - Bonus de lecture : `init.sql` (côté prof) montre que `root`/`enumR0ot` existe aussi ; ce compte n'est **pas**
     découvrable dans le labo et n'est pas attendu — l'accepter s'il est obtenu autrement, mais ne pas le suggérer.
 
-Pour chaque constat, points clés du barème : condition d'accès exacte ; risque réel (écriture Redis /
-rebond backup) ; **« ce que la preuve ne démontre pas »** — ex. : lire `INFO` ≠ écrire une clé ; voir le
-mot de passe en clair ≠ prouver qu'il est réutilisé ailleurs ; protection + test non cassant
-(requirepass + re-test avec le compte applicatif, restriction d'accès réseau).
+Points clés du barème pour le constat : condition d'accès exacte (SMB invité, puis compte applicatif
+découvert) ; risque réel (mot de passe de backup en clair → rebond) ; **« ce que la preuve ne démontre pas »**
+— ex. : voir le mot de passe en clair ≠ prouver qu'il est réutilisé ailleurs ; protection + test non cassant
+(retirer la note du partage public / changer le mot de passe du compte applicatif, puis re-test avec `hrapp` :
+avant la protection la lecture passe, après elle échoue — et l'usage légitime de l'app continue).
+
+> Un constat sur Redis `172.21.0.13:6379` (`INFO` sans mot de passe) est également défendable, mais il vise
+> la **DMZ** — le sujet cible le LAN. L'accepter si l'étudiant le justifie, mais la chaîne attendue reste
+> SMB → MySQL.
 
 ## Partie C — PCAP (valeurs = seed 42 par défaut ; relancer `--print-answers`)
 
 Topologie commune : `10.9.0.1` passerelle · `10.9.0.2` attaquant · `10.9.0.3` victime ·
-`10.9.0.4` serveur · `10.9.0.5` DNS local.
+`10.9.0.4` serveur.
 
 **C1 — ARP poisoning + MITM Telnet.** Preuves : ① deux `ARP is-at` non sollicités (gratuitous) qui
 associent `10.9.0.1` → MAC `de:ad:be:ef:00:02` (différente de la vraie réponse initiale `aa:bb:cc:dd:ee:01`) ;
@@ -90,13 +93,7 @@ Identifiants volés : flux Telnet en clair (`USER …` / `PASS …`, valeurs du 
 `alice` / `S3cr3t-2026!`). Protocole qui aurait protégé : **SSH** (ou TLS). Parade : DAAI/switch
 sécurisé, ou à défaut chiffrement systématique.
 
-**C2 — DNS cache poisoning (réponse falsifiée par le serveur local compromis).** Preuves : ① même
-`id`/question mais `answer A` = `10.9.0.2` (l'attaquant) ≠ la réponse légitime antérieure `203.0.113.10` ;
-② **TTL passé de 300 s à 86400 s** (+ section authority avec un faux NS `ns.attacker.example`).
-Durée : jusqu'à l'expiration du TTL injecté (seed 42 : 24 h) — le cache garde l'enregistrement.
-Parade : DNSSEC + validation, TTL courts, serveur DNS à jour (kaminsky), source port randomisé.
-
-**C3 — SYN flood.** Preuves : ① ~400 paquets `SYN` vers TCP/80 **sans ACK** qui suit, avec des sources
+**C2 — SYN flood.** Preuves : ① ~400 paquets `SYN` vers TCP/80 **sans ACK** qui suit, avec des sources
 usurpées variées (`203.0.113.x`) et des MAC sources changeantes ; ② le client légitime `10.9.0.3`
 réémet ses SYN sans obtenir de réponse (file de demi-connexions pleine). Pilier CIA : **disponibilité**.
 Parade serveur : **syncookies** (`net.ipv4.tcp_syncookies=1`), ou pare-feu rate-limitant les SYN.
@@ -116,7 +113,7 @@ notification trop vite — prévoir ça dans une note de sujet n'est donc pas n�
   jeton admin ; défi **« Login Admin »** (`loginAdminChallenge`). Mécanisme : la saisie ferme la chaîne
   SQL et commente le test du mot de passe. Défense : requêtes paramétrées (+ ORM), compte SQL à
   privilèges minimaux.
-- **D2 (au choix) :**
+- **Bonus (+1, au choix — sans influence sur le /20) :**
   - **« Manipulate Basket »** (`basketManipulateChallenge`) — déposer un produit dans le panier d'un
     autre client : `POST /api/BasketItems` avec `BasketId` dupliqué (HPP, vu au TP5) ou `BasketId` d'un
     autre + `ProductId`. Défense : contrôle serveur de la propriété + rejet des paramètres dupliqués.
@@ -126,10 +123,6 @@ notification trop vite — prévoir ça dans une note de sujet n'est donc pas n�
 ⚠️ Le code est calculé sur le **nom affiché** du défi (« Login Admin », pas `loginAdminChallenge`) —
 le script le fait correctement ; si un jour tu passes à une autre version de l'image, relance le script
 et re-vérifie une fois contre la notification affichée.
-
-## QCM — réponses
-
-1-b · 2-a · 3-b · 4-b · 5-b · 6-a
 
 ## Points de vigilance pendant la session
 

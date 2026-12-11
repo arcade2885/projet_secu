@@ -19,13 +19,13 @@ les conclusions (nom d'une attaque, explication d'un écart de scan, risque rée
 
 ```bash
 mkdir -p ~/examen-rendu && cd ~/examen-rendu      # ton dossier de rendu
-ls -la ~/examen/captures/                          # les trois captures de la partie C
+ls -la ~/examen/captures/                          # les deux captures de la partie C
 curl -sI http://localhost:8080 | head -1           # le site ACME répond (200)
 curl -sI http://localhost:3000 | head -1           # Juice Shop répond
 ```
 
 - **Toute réponse = une preuve** : capture d'écran nommée comme demandé (`A1-trouvaille1.png`,
-  `B2-constat1.png`…) ou sortie recopiée dans la feuille. Renomme tes captures **au fur et à mesure**.
+  `B2-constat.png`…) ou sortie recopiée dans la feuille. Renomme tes captures **au fur et à mesure**.
 - Garde un terminal avec l'historique (`history | tail -30`) : tu devras **recopier la commande exacte**
   qui a produit chaque preuve.
 - `man <cmd>` et `<cmd> --help` sont tes seuls « accès Internet » — ils marchent hors ligne.
@@ -122,7 +122,7 @@ la protection, relancer la même commande **avec** le secret autorisé (ça doit
 
 ```bash
 wireshark capture-arp-telnet.pcap &      # interface graphique
-tshark -r capture-dns.pcap | head        # ligne de commande (idéal pour compter)
+tshark -r capture-arp-telnet.pcap | head # ligne de commande (idéal pour compter)
 tshark -r f.pcap -q -z io,stat,0         # statistiques d'entrées/sorties
 tshark -r f.pcap -q -z conv,tcp          # conversations TCP (qui parle à qui, combien)
 ```
@@ -140,12 +140,10 @@ ne confonds pas les deux.
 | Annonces ARP non sollicitées | `arp.opcode == 3` | une même IP vue avec **plusieurs MAC** ? la première réponse diffère-t-elle des suivantes ? |
 | Traffic Telnet (en clair) | `telnet` ou `tcp.port == 23` | *Follow → TCP Stream* : que lit-on en clair, et vers quelle MAC va le trafic ? |
 | Qui relaie le trafic | `eth.src == <MAC>` + `ip.dst != <IP victime>` | la MAC de la couche 2 correspond-elle à celle de la destination voulue ? |
-| Réponses DNS uniquement | `dns.flags.response == 1` | `dns.a`, **`dns.ttl`**, `dns.auth.name` (section *authority*) |
-| Comparer deux réponses DNS | même filtre, trames successives | qu'est-ce qui change entre elles — la valeur **et** sa durée de vie ? qui l'affirme ? |
 | SYN sans ACK (demi-connexions) | `tcp.flags.syn == 1 && tcp.flags.ack == 0` | nombre de trames, `ip.src`, `eth.src` : sources uniques ou nombreuses ? |
 | Réponses du serveur | `tcp.flags.syn == 1 && tcp.flags.ack == 1` | rapport entre SYN envoyés et SYN-ACK reçus (des deux côtés) |
 
-### Compter avec tshark (utile pour C3)
+### Compter avec tshark (utile pour C2)
 
 ```bash
 tshark -r f.pcap -Y "tcp.flags.syn==1 && tcp.flags.ack==0" | wc -l          # nombre de demi-connexions
@@ -157,8 +155,9 @@ Compare ces trois nombres : ce qu'ils disent **ensemble** est ta preuve (et comp
 client légitime, SYN répétés sans réponse, pour montrer l'effet **subi**).
 
 Pour chaque capture : **nom de l'attaque → deux preuves avec champs et valeurs → parade**. Cite des valeurs
-lues dans la trame (« `dns.ttl` = … », « opcode 3 »), jamais « ça ressemble à… ». Le nom de l'attaque n'est
-pas donné dans le sujet : c'est ta conclusion, elle doit suivre de tes deux preuves.
+lues dans la trame (« `opcode 3` », « `eth.dst` = la MAC de l'attaquant », « SYN sans ACK »), jamais « ça
+ressemble à… ». Le nom de l'attaque n'est pas donné dans le sujet : c'est ta conclusion, elle doit suivre
+de tes deux preuves.
 
 ---
 
@@ -187,15 +186,9 @@ ce que le code en déduit.
 
 ---
 
-## QCM — notions à revoir (les réponses ne sont pas ici)
-
-Ce qui est demandé, c'est de savoir distinguer : **encodage vs chiffrement vs hachage** · ARP : ce qui
-rend une réponse crue · SYN flood : quelle ressource s'épuise exactement · parade *structurelle* aux
-injections SQL · IDOR : quel contrôle manque côté serveur · ce que fait le bit **SUID**.
-
 ## Ce qui n'est PAS demandé (et donc absent de la VM)
 
-Metasploit, `setoolkit`, attaques ARP/DNS live (`ettercap`, `dsniff`, `hping3`), tout outil d'attaque réelle :
+Metasploit, `setoolkit`, attaques ARP/TCP live (`ettercap`, `dsniff`, `hping3`), tout outil d'attaque réelle :
 la partie C est une **analyse de défenseur** sur des captures déjà faites. Ne cherche pas ces outils, ils ne
 sont pas là et ne seraient pas utilisables dans le périmètre.
 

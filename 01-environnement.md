@@ -154,12 +154,12 @@ analyser, document autorisé, rendu à déposer), **plus le clone du dépôt** d
 
 | Emplacement | Contenu | Vérifié par |
 |---|---|---|
-| `~/examen/captures/` | les **3 PCAP de la session** (recopiés depuis `lab/captures/`, anciens fichiers supprimés) | `check-examen.sh` §7 (exige 3 fichiers) |
+| `~/examen/captures/` | les **2 PCAP de la session** (recopiés depuis `lab/captures/`, anciens fichiers supprimés) | `check-examen.sh` §7 (exige 2 fichiers) |
 | `~/examen/04-aide-memoire-commandes.md` | l'aide-mémoire autorisé (aucune valeur du labo), déposé à chaque session | `check-examen.sh` §7 |
 | `~/examen-rendu/` | vide — l'étudiant y écrit sa feuille + ses captures, le prof le collecte en fin de séance | `check-examen.sh` §7 |
 | `~/projet_secu/` (le clone) | l'énoncé et tout ce qui fait tourner le labo, **nettoyé de tout ce qui est réservé au prof, `.git` compris** (étape 5/5) — cf. §6 | contrôles intégrés à `clean-pour-etudiants.sh` |
 
-**Le second constat de B2 est entièrement découvrable** (aucun identifiant à distribuer) :
+**Le constat de B2 (chaîne SMB → MySQL) est entièrement découvrable** (aucun identifiant à distribuer) :
 `cibles/smb/public/it-migration-note.txt` — note de migration « laissée ici par erreur » sur le partage
 accessible en invité — donne le compte applicatif RH `hrapp`, **lecture seule** (`GRANT SELECT`), qui permet
 de lire `employees.system_config` et son mot de passe de sauvegarde en clair. Le compte est créé dans
@@ -178,7 +178,7 @@ et `check-examen.sh` échoue si `staff` devient lisible sans identifiant (sinon 
 **Décision d'exploitation : les étudiants travaillent sur le compte `kali`, avec `sudo`** (même poste, mêmes
 droits qu'en TP — zéro surprise, et le confinement réseau reste assuré par l'absence d'adaptateur Internet,
 cf. §3). Conséquence assumée : **le secret technique est impossible** sur ce poste. Un étudiant qui le veut
-lit `lab/cibles/db/init.sql` (`backup_pw`, mot de passe root), `lab/make_pcaps.py` (réponses des trois PCAP)
+lit `lab/cibles/db/init.sql` (`backup_pw`, mot de passe root), `lab/make_pcaps.py` (réponses des deux PCAP)
 et, plus simple encore, interroge l'instance elle-même :
 
 ```bash
