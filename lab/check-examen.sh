@@ -53,7 +53,7 @@ if smbclient //172.22.0.13/public -N -c 'dir' >/dev/null 2>&1 \
 else
     ko "smb 172.22.0.13 : partage public inaccessible en invité"
 fi
-# Le second constat de B2 repose sur la note IT laissée sur le partage public (compte applicatif RH).
+# Le constat de B2 (chaîne SMB → MySQL) repose sur la note IT laissée sur le partage public (compte applicatif RH).
 smbclient //172.22.0.13/public -N -c 'dir it-migration-note.txt' >/dev/null 2>&1 \
     && ok "smb public : note IT (compte applicatif RH) lisible en invité — chaîne B2 jouable" \
     || ko "smb public : it-migration-note.txt introuvable — le constat « secret découvert » de B2 n'est plus faisable"
@@ -106,7 +106,7 @@ else
 fi
 
 echo "== 6. Captures de la partie C =="
-for f in capture-arp-telnet.pcap capture-dns.pcap capture-synflood.pcap; do
+for f in capture-arp-telnet.pcap capture-synflood.pcap; do
     p="$LAB/captures/$f"
     if [ -s "$p" ] && tshark -r "$p" -c 1 >/dev/null 2>&1; then
         ok "capture lisible par Wireshark/tshark : $f"
@@ -121,15 +121,15 @@ echo "== 7. Dossiers de travail des étudiants (chemins cités dans le sujet) ==
 found_cap="" ; found_ren=""
 for h in "$HOME" $(ls -d /home/* 2>/dev/null); do
     n="$(ls "$h"/examen/captures/*.pcap 2>/dev/null | wc -l)"
-    [ "$n" -eq 3 ] && found_cap="$h/examen/captures ($n)"
+    [ "$n" -eq 2 ] && found_cap="$h/examen/captures ($n)"
     [ -d "$h/examen-rendu" ] && found_ren="$h/examen-rendu"
 done
 if [ -n "$found_cap" ]; then
-    ok "~/examen/captures : les 3 captures de la session sont placées — $found_cap"
+    ok "~/examen/captures : les 2 captures de la session sont placées — $found_cap"
 else
     n_any="$(for h in "$HOME" $(ls -d /home/* 2>/dev/null); do ls "$h"/examen/captures/*.pcap 2>/dev/null; done | wc -l)"
     if [ "$n_any" -gt 0 ]; then
-        ko "~/examen/captures : $n_any capture(s) trouvée(s), mais jamais 3 au même endroit — relancer bash make_session.sh (sans changer le seed)"
+        ko "~/examen/captures : $n_any capture(s) trouvée(s), mais jamais 2 au même endroit — relancer bash make_session.sh (sans changer le seed)"
     else
         avert "~/examen/captures introuvable — normal hors session ; make_session.sh le remplit avant l'arrivée des étudiants"
     fi

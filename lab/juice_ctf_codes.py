@@ -25,8 +25,8 @@ import os
 # Noms EXACTS (colonne `name` de data/static/challenges.yml v20.3.0) des défis demandés :
 DEFS_EXAM = {
     "D1 — SQLi login admin": "Login Admin",
-    "D2a — panier d'un autre (IDOR/HPP)": "Manipulate Basket",
-    "D2b — quantité négative (logique métier)": "Payback Time",
+    "Bonus a — panier d'un autre (IDOR/HPP)": "Manipulate Basket",
+    "Bonus b — quantité négative (logique métier)": "Payback Time",
 }
 
 

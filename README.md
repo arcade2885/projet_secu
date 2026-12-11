@@ -1,25 +1,26 @@
 # Projet — Concevoir l'examen du cours « Sécurité des réseaux »
 
 Examen **2 h, sans Internet**, individuel, couvrant **5 séances de TP** (TP1 OSINT, TP2 recon active,
-TP3 attaques réseau, TP4 injections web, TP5 contrôle d'accès). Conçu pour tourner à 100 % en local :
+TP3 attaques réseau, TP4 injections web — en noté — et TP5 contrôle d'accès — en bonus). Conçu pour
+tourner à 100 % en local :
 **le pare-feu n'autorise aucun site sortant** — choix assumé et justifié dans `01-environnement.md`.
 
 ## Scénario de l'examen (vue d'ensemble)
 
 > « ACME-BE t'embauche comme junior en sécurité. La semaine a été mauvaise : la direction s'inquiète
-> de son exposition publique, le réseau interne doit être audité, trois captures ont été relevées sur
+> de son exposition publique, le réseau interne doit être audité, deux captures ont été relevées sur
 > le switch pendant un incident, et le nouveau site e-commerce doit être testé avant ouverture. »
 
 | Partie | Séance couverte | Ce que l'étudiant fait | Temps | Points |
 |---|---|---|---|---|
-| **A — Exposition OSINT** | TP1 | Analyse la copie locale du site ACME (hors ligne) : trouvailles sourcées, profil de la cible | 18 min | 3 |
-| **B — Surface d'attaque** | TP2 | Scanne les segments `172.21/22`, complète une carte, rédige 2 constats au format preuve/condition/risque/recommandation | 26 min | 4 |
-| **C — L'incident vu par le défenseur** | TP3 | Analyse 3 PCAP (ARP poisoning + Telnet volé · DNS spoofé · SYN flood) : identifier, prouver, défendre | 20 min | 4 |
-| **D — Audit du site e-commerce** | TP4+TP5 | Juice Shop local : SQLi login + IDOR ou quantité négative → codes de défi comme preuve + phrases mécanisme/défense | 24 min | 4 |
-| **QCM + synthèse** | toutes | 6 QCM théoriques + priorisation « quoi corriger en premier » | 10 min | 5 (QCM 3 + synthèse 2) |
+| **A — Exposition OSINT** | TP1 | Analyse la copie locale du site ACME (hors ligne) : trouvailles sourcées, profil de la cible | 13 min | 4 |
+| **B — Surface d'attaque** | TP2 | Scanne les segments `172.21/22`, complète une carte, rédige 1 constat au format preuve/condition/risque/limite/protection | 15 min | 5 |
+| **C — L'incident vu par le défenseur** | TP3 | Analyse 2 PCAP (ARP poisoning + Telnet volé · SYN flood) : identifier, prouver, défendre | 11 min | 4 |
+| **D — Audit du site e-commerce** | TP4 (+TP5 en bonus) | Juice Shop local : SQLi login → code de défi comme preuve + phrases mécanisme/défense (bonus : IDOR ou quantité négative) | 13 min | 3 (+ bonus) |
+| **Synthèse** | toutes | priorisation « quoi corriger en premier » + vérification non cassante | 8 min | 4 |
 
-**Total : /20.** Les temps conseillés font 98 min sur 120 : 22 min de réserve pour les transitions.
-TP6 est volontairement exclu (justification dans `03-bareme.md`).
+**Total : /20.** Les temps conseillés font 60 min sur 120 : une large réserve pour la relecture, les
+blocages et les transitions. TP6 est volontairement exclu (justification dans `03-bareme.md`).
 
 ## Contenu du dossier
 
@@ -38,7 +39,7 @@ project_examen/
 │   ├── make_session.sh        ← prépare UNE session : clé+seed+PCAP+up+audit+fiche+nettoyage (réflexe du jour J)
 │   ├── check-examen.sh        ← vérifie l'environnement complet (conteneurs, cibles, CTF, PCAP) → exit 0 = prêt
 │   ├── check-corrige.sh       ← rejoue les questions A→D et vérifie que le corrigé est conforme au vivant
-│   ├── make_pcaps.py          ← génère les 3 PCAP de la partie C (seed = réponses reproductibles)
+│   ├── make_pcaps.py          ← génère les 2 PCAP de la partie C (seed = réponses reproductibles)
 │   └── juice_ctf_codes.py     ← calcule les codes CTF de la session pour la copie prof (partie D)
 └── solution/
     └── corrige.md             ← corrigé prof + points de contrôle + variantes anti-recyclage
@@ -81,7 +82,7 @@ le script avant la fiche et avant le nettoyage. Pendant les essais on garde `--s
 
 `check-examen.sh` prouve que l'environnement **tourne** ; `check-corrige.sh` va plus loin : il rejoue
 les questions A→D et vérifie que chaque réponse du corrigé est bien **découvrable** dans l'instance
-vivante (jetons OSINT, versions des bannières, secret MySQL en clair, preuves des trois PCAP, SQLi
+vivante (jetons OSINT, versions des bannières, secret MySQL en clair, preuves des deux PCAP, SQLi
 admin de Juice Shop). À lancer après toute retouche des cibles :
 
 ```bash
@@ -110,7 +111,7 @@ sur le secret des fichiers, mais sur la chaîne de preuve exigée par le barème
 ## Checklist avant le blanc (semaine de révision)
 
 - [ ] `bash lab/prep-vm.sh` sur une Kali neuve → snapshot « examen-base » → les 4 parties sont faisables sans Internet (VM sans adaptateur sortant)
-- [ ] Chronométrer chaque partie en faisant soi-même le sujet (cible : finir avec ~20 min de marge)
+- [ ] Chronométrer chaque partie en faisant soi-même le sujet (cible : finir dans les temps conseillés, avec marge)
 - [ ] Vérifier que chaque question a une réponse **vérifiable en 30 s** dans le corrigé
 - [ ] Tester le blocage pare-feu : VM adaptateur sortant coupé → `bash lab/make_session.sh --locked` refuse la fiche si elle sort encore
 - [ ] Générer une **variante** (optionnelle) : éditer `cibles/site/` à la main, puis `bash lab/check-corrige.sh --seed N`
@@ -119,7 +120,7 @@ sur le secret des fichiers, mais sur la chaîne de preuve exigée par le barème
 - [ ] Tester le **retour en arrière** pour un second groupe : `tar xzf ~/prof-sauvegarde-*.tar.gz -C ~/projet_secu` (ou restauration de l'instantané + re-clone)
 - [ ] `git clone` du dépôt dans la VM Kali **avant** le confinement réseau (§4 de `01-environnement.md`)
 
-## Préparation de l'entretien (10-15 min)
+## Préparation de l'entretien (10-15 min, après l'écrit — hors des 2 h)
 
 Questions probables du prof, à savoir défendre :
 1. **Pourquoi des PCAP plutôt que des attaques live en partie C ?** → sécurité (jamais d'attaque réelle
@@ -130,8 +131,8 @@ Questions probables du prof, à savoir défendre :
    de fuite. Les seules ressources légitimes (images, `searchsploit -u`, apt) sont préparées **avant**
    le confinement.
 3. **Pourquoi TP6 hors examen ?** → son image + Metasploit pèsent lourd, une chaîne complète
-   d'exploitation ne se valide pas en 2 h avec 4 autres parties ; ses concepts (pivot, SUID) sont déjà
-   interrogés en QCM/synthèse.
+   d'exploitation ne se valide pas en 2 h avec 4 autres parties ; ses notions (SUID, pivot) ne sont pas
+   demandées au noté (l'aide-mémoire les effleure en bonus).
 4. **Qu'est-ce qui empêche le recyclage des fiches de TP ?** → deux couches automatiques indépendantes :
    les codes CTF de la partie D sont des `HMAC_SHA1(clé_de_session, nom)` recalculés à chaque examen ;
    les PCAP sont régénérés par seed (IP/MAC/identifiants volés différents). En option, la copie du site
@@ -144,5 +145,4 @@ Questions probables du prof, à savoir défendre :
 |---|---|
 | [Pwning OWASP Juice Shop — chapitre CTF](https://pwning.owasp-juice.shop/companion-guide/latest/part4/ctf.html) + code source `lib/utils.ts` (v20.3.0) | Mode CTF de la partie D : codes de défi = `HMAC_SHA1(CTF_KEY, nom)` → anti-recyclage par rotation de clé. Vérifié dans le code source, pas seulement dans la doc. |
 | [Wireshark SampleCaptures](https://wiki.wireshark.org/SampleCaptures) + PCAP publics de [NetreSec](https://www.netresec.com/?page=PcapFiles) | Banque d'exemples pour calibrer la difficulté des captures de la partie C ; nos PCAP restent générés par script (réponses reproductibles par seed). |
-| Framework [CCA — Cybersecurity Curriculum Assessment](https://dl.acm.org/doi/10.1145/3430857) (Sherman et al., best paper CSE 2021) | Méthodologie des QCM : scénario + racine + distracteurs fondés sur les conceptions erronées connues (cf. `03-bareme.md`). |
 | [Hackazon](https://github.com/appsecco/hackazon) (app e-commerce vulnérable alternative) | Piste écartée pour le cœur de l'examen (pas de codes de défi vérifiables), documentée comme variante possible. |

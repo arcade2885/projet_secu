@@ -1,36 +1,35 @@
 #!/usr/bin/env python3
-"""Génère les 3 captures PCAP de la partie C de l'examen.
+"""Génère les 2 captures PCAP de la partie C de l'examen.
 
 Usage (une fois par le prof, AVANT le confinement réseau) :
     sudo apt install -y python3-scapy     # une seule fois
     python3 make_pcaps.py [--seed N]      # -> ./captures/*.pcap  (seed par défaut = 42)
 
-Le seed change les identifiants volés (C1), le TTL et l'IP du cache DNS (C2) et les
-sources du flood (C3). Lance `python3 make_pcaps.py --print-answers` pour imprimer le
-corrigé correspondant au seed utilisé, et recopie-le dans la copie prof.
+Le seed change les identifiants volés (C1) et les sources du flood (C2). Lance
+`python3 make_pcaps.py --print-answers` pour imprimer le corrigé correspondant au seed
+utilisé, et recopie-le dans la copie prof.
 
 Topologie fixe des captures (documentée dans solution/corrige.md) :
     10.9.0.1 passerelle | 10.9.0.2 attaquant | 10.9.0.3 victime/utilisateur
-    10.9.0.4 serveur (telnet + web:80) | 10.9.0.5 DNS local
+    10.9.0.4 serveur (telnet + web:80)
 """
 import argparse
 import os
 import random
 
-from scapy.all import ARP, DNS, DNSQR, DNSRR, Ether, IP, TCP, UDP, Raw, wrpcap
+from scapy.all import ARP, Ether, IP, TCP, Raw, wrpcap
 
-GW, ATTACKER, VICTIM, SERVER, DNS_SRV = (
-    "10.9.0.1", "10.9.0.2", "10.9.0.3", "10.9.0.4", "10.9.0.5"
+GW, ATTACKER, VICTIM, SERVER = (
+    "10.9.0.1", "10.9.0.2", "10.9.0.3", "10.9.0.4"
 )
 MAC_GW, MAC_ATT = "aa:bb:cc:dd:ee:01", "de:ad:be:ef:00:02"
-MAC_VIC, MAC_SRV, MAC_DNS = "00:11:22:33:44:03", "00:11:22:33:44:04", "00:11:22:33:44:05"
+MAC_VIC, MAC_SRV = "00:11:22:33:44:03", "00:11:22:33:44:04"
 BROADCAST = "ff:ff:ff:ff:ff:ff"
 
 CREDS_POOL = [
     ("alice", "S3cr3t-2026!"), ("jdoe", "Summer2024!"), ("npeeters", "Acme-Virement7"),
     ("k.haddad", "K@rim2025"), ("s.maes", "Louvain-la-Neuve1!"),
 ]
-FAKE_NAMES = ["www.example.net", "www.acme-pay.be", "intranet.acme-be.example"]
 
 
 def ts(pkts, t0=1_731_400_000.0):
@@ -84,38 +83,6 @@ def pcap_arp_telnet(rng):
     return ts(pkts), {"identifiant": user, "mot_de_passe": pw}
 
 
-def pcap_dns(rng):
-    name = FAKE_NAMES[rng.randrange(len(FAKE_NAMES))]
-    ttl = rng.choice([86400, 3600, 604800])
-    qid = 0x1337
-    cport = 53531
-    real_ip = "203.0.113.10"          # la VRAIE adresse (réponse légitime initiale)
-
-    def query():
-        return Ether(src=MAC_VIC, dst=MAC_DNS) / IP(src=VICTIM, dst=DNS_SRV) / \
-            UDP(sport=cport, dport=53) / DNS(id=qid, rd=1, qd=DNSQR(qname=name))
-
-    pkts = [
-        # 1-2 : requête légitime + réponse correcte (TTL court) — référence saine
-        query(),
-        Ether(src=MAC_DNS, dst=MAC_VIC) / IP(src=DNS_SRV, dst=VICTIM) /
-        UDP(sport=53, dport=cport) /
-        DNS(id=qid, qr=1, rd=1, ra=1, qd=DNSQR(qname=name),
-            an=DNSRR(rrname=name, type="A", ttl=300, rdata=real_ip)),
-        # 3 : requête suivante — le cache du serveur local a été empoisonné entre-temps
-        query(),
-        # 4 : réponse empoisonnée : answer fausse + TTL anormalement long + faux NS + glue
-        Ether(src=MAC_DNS, dst=MAC_VIC) / IP(src=DNS_SRV, dst=VICTIM) /
-        UDP(sport=53, dport=cport) /
-        DNS(id=qid, qr=1, rd=1, ra=1, aa=0, qd=DNSQR(qname=name),
-            an=DNSRR(rrname=name, type="A", ttl=ttl, rdata=ATTACKER),
-            ns=DNSRR(rrname=name.split(".", 1)[1], type="NS", ttl=ttl, rdata="ns.attacker.example"),
-            ar=DNSRR(rrname="ns.attacker.example", type="A", ttl=ttl, rdata=ATTACKER)),
-    ]
-    return ts(pkts), {"nom_vise": name, "vraie_ip": real_ip,
-                      "ip_fausse": ATTACKER, "ttl_injecte": ttl}
-
-
 def pcap_synflood(rng):
     n_syn = 400
     pkts = []
@@ -150,10 +117,14 @@ def main():
 
     out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "captures")
     os.makedirs(out, exist_ok=True)
+    # Nettoyage : les captures d'une version précédente (ou d'une autre session) ne doivent pas
+    # survivre — make_session.sh recopie tout captures/*.pcap vers les étudiants.
+    for old in os.listdir(out):
+        if old.endswith(".pcap"):
+            os.remove(os.path.join(out, old))
 
     answers = {}
     for fname, fn in [("capture-arp-telnet.pcap", pcap_arp_telnet),
-                      ("capture-dns.pcap", pcap_dns),
                       ("capture-synflood.pcap", pcap_synflood)]:
         rng = random.Random(args.seed)          # flux indépendant par capture => reproductible
         pkts, key = fn(rng)
