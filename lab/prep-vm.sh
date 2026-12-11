@@ -19,8 +19,8 @@ fi
 echo "=== 1/5 Paquets (Kali les a presque tous déjà ; apt saute les présents) ==="
 sudo apt update
 # docker.io + paquets hors kali-linux-default → voir tableau §2 de 01-environnement.md
-# NB : le plugin `docker compose` n'existe pas en paquet sur toutes les distrobs (absent des
-# dépôts Kali) → installé ci-dessous en binaire officiel, méthode indépendante de la distro.
+# NB : le plugin `docker compose` n'existe PAS en paquet dans les dépôts Kali (vérifié sur
+# pkg.kali.org) → installé en binaire officiel, méthode indépendante de la distribution.
 sudo apt install -y docker.io redis-tools smbclient default-mysql-client \
     snmp binwalk zbar-tools python3-scapy
 
@@ -28,7 +28,7 @@ if ! docker compose version >/dev/null 2>&1; then
     echo "--- Plugin 'docker compose' absent → installation du binaire officiel Docker ---"
     ARCH="$(uname -m)"; case "$ARCH" in x86_64) ARCH=docker-compose-linux-x86_64;; aarch64) ARCH=docker-compose-linux-aarch64;; *) echo "Architecture $ARCH non gérée — installer le plugin à la main." >&2; exit 1;; esac
     sudo mkdir -p /usr/local/lib/docker/cli-plugins
-    sudo curl -fsSL "https://github.com/docker/compose/releases/latest/download/$ARCH" \
+    sudo curl -fL --retry 3 --progress-bar "https://github.com/docker/compose/releases/latest/download/$ARCH" \
         -o /usr/local/lib/docker/cli-plugins/docker-compose
     sudo chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
 fi
