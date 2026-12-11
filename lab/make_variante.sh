@@ -137,9 +137,17 @@ tok_old="$(page /interne-old/ | grep -oE 'ACME\{[a-z0-9_]+\}' | head -1 || true)
 tok_b64="$(page /files/notes.txt | grep -oE '[A-Za-z0-9+/]{16,}={0,2}' | head -1 | base64 -d 2>/dev/null || true)"
 
 # Filets de securite : valeurs calculees si la relecture n'a rien donne.
+# NB : ne PAS ecrire ${tok:-ACME{y}} — l'accolade du defaut ferme l'expansion et laisse un « } »
+# litteral a la fin (le correctif prof afficherait alors ACME{jeton}} , different du site).
 CEO="${ceo_s:-$CEO}" ; COMPTABLE="${compta_s:-$COMPTABLE}" ; JOUR="${jour_s:-$JOUR}"
 SALON_TITRE="${salon_s:-$SALON 2026}" ; ABSENCE="${absence_s:-$SALON, a $VILLE, $PERIODE}"
-TOK_SRC="${tok_src:-ACME{$T1}}" ; TOK_OLD="${tok_old:-ACME{$T4}}" ; TOK_B64="${tok_b64:-ACME{$T2}}"
+[ -n "$tok_src" ] || tok_src="ACME{$T1}"
+[ -n "$tok_old" ] || tok_old="ACME{$T4}"
+[ -n "$tok_b64" ] || tok_b64="ACME{$T2}"
+TOK_SRC="$tok_src" ; TOK_OLD="$tok_old" ; TOK_B64="$tok_b64"
+for t in "$TOK_SRC" "$TOK_OLD" "$TOK_B64"; do          # un jeton mal forme = copie prof fausse
+    grep -qE '^ACME\{[A-Za-z0-9_]+\}$' <<<"$t" || echo "ATTENTION : jeton de forme inattendue -> $t" >&2
+done
 lc="$(tr '[:upper:]' '[:lower:]' <<<"$CEO")" ; pre="${lc%% *}" ; nom="${lc##* }"
 login="${pre:0:1}.${nom}@acme-be.example"
 
