@@ -12,13 +12,13 @@ share de collecte en fin de séance. Une réponse sans preuve (capture ou sortie
 
 | Partie | Temps conseillé | Points |
 |---|---|---|
-| A — Exposition OSINT d'ACME | 20 min | /3 |
-| B — Surface d'attaque du réseau interne | 28 min | /4 |
-| C — Analyse des captures de l'incident | 23 min | /4 |
-| D — Audit du site e-commerce | 27 min | /4 |
-| QCM + synthèse finale | 12 min | /5 |
+| A — Exposition OSINT d'ACME | 18 min | /3 |
+| B — Surface d'attaque du réseau interne | 26 min | /4 |
+| C — Analyse des captures de l'incident | 20 min | /4 |
+| D — Audit du site e-commerce | 24 min | /4 |
+| QCM + synthèse finale | 10 min | /5 |
 
-> Les temps conseillés font **110 min sur 120** : garde 10 min de réserve. Si une partie déborde,
+> Les temps conseillés font **98 min sur 120** : garde 22 min de réserve. Si une partie déborde,
 > passe à la suivante et reviens-y à la fin.
 
 > Déjà en marche au début de l'examen : le site ACME (`http://localhost:8080`), les cibles internes,

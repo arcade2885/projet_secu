@@ -12,13 +12,13 @@ TP3 attaques réseau, TP4 injections web, TP5 contrôle d'accès). Conçu pour t
 
 | Partie | Séance couverte | Ce que l'étudiant fait | Temps | Points |
 |---|---|---|---|---|
-| **A — Exposition OSINT** | TP1 | Analyse la copie locale du site ACME (hors ligne) : trouvailles sourcées, profil de la cible | 20 min | 3 |
-| **B — Surface d'attaque** | TP2 | Scanne les segments `172.21/22`, complète une carte, rédige 2 constats au format preuve/condition/risque/recommandation | 28 min | 4 |
-| **C — L'incident vu par le défenseur** | TP3 | Analyse 3 PCAP (ARP poisoning + Telnet volé · DNS spoofé · SYN flood) : identifier, prouver, défendre | 23 min | 4 |
-| **D — Audit du site e-commerce** | TP4+TP5 | Juice Shop local : SQLi login + IDOR ou quantité négative → codes de défi comme preuve + phrases mécanisme/défense | 27 min | 4 |
-| **QCM + synthèse** | toutes | 6 QCM théoriques + priorisation « quoi corriger en premier » | 12 min | 5 (QCM 3 + synthèse 2) |
+| **A — Exposition OSINT** | TP1 | Analyse la copie locale du site ACME (hors ligne) : trouvailles sourcées, profil de la cible | 18 min | 3 |
+| **B — Surface d'attaque** | TP2 | Scanne les segments `172.21/22`, complète une carte, rédige 2 constats au format preuve/condition/risque/recommandation | 26 min | 4 |
+| **C — L'incident vu par le défenseur** | TP3 | Analyse 3 PCAP (ARP poisoning + Telnet volé · DNS spoofé · SYN flood) : identifier, prouver, défendre | 20 min | 4 |
+| **D — Audit du site e-commerce** | TP4+TP5 | Juice Shop local : SQLi login + IDOR ou quantité négative → codes de défi comme preuve + phrases mécanisme/défense | 24 min | 4 |
+| **QCM + synthèse** | toutes | 6 QCM théoriques + priorisation « quoi corriger en premier » | 10 min | 5 (QCM 3 + synthèse 2) |
 
-**Total : /20.** Les temps conseillés font 110 min sur 120 : 10 min de réserve pour les transitions.
+**Total : /20.** Les temps conseillés font 98 min sur 120 : 22 min de réserve pour les transitions.
 TP6 est volontairement exclu (justification dans `03-bareme.md`).
 
 ## Contenu du dossier
@@ -110,7 +110,7 @@ sur le secret des fichiers, mais sur la chaîne de preuve exigée par le barème
 ## Checklist avant le blanc (semaine de révision)
 
 - [ ] `bash lab/prep-vm.sh` sur une Kali neuve → snapshot « examen-base » → les 4 parties sont faisables sans Internet (VM sans adaptateur sortant)
-- [ ] Chronométrer chaque partie en faisant soi-même le sujet (cible : finir avec 10 min de marge)
+- [ ] Chronométrer chaque partie en faisant soi-même le sujet (cible : finir avec ~20 min de marge)
 - [ ] Vérifier que chaque question a une réponse **vérifiable en 30 s** dans le corrigé
 - [ ] Tester le blocage pare-feu : VM adaptateur sortant coupé → `bash lab/make_session.sh --locked` refuse la fiche si elle sort encore
 - [ ] Générer une **variante** (optionnelle) : éditer `cibles/site/` à la main, puis `bash lab/check-corrige.sh --seed N`
