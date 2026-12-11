@@ -1,12 +1,17 @@
 # Aide-mémoire — commandes à connaître (remis pendant l'examen)
 
-Document **autorisé** : il donne la **syntaxe générale** de ce que tu dois savoir faire. Il ne contient
-**aucune valeur du labo** — pas d'IP de cible, pas d'identifiant, pas de nom de fichier à télécharger, pas
-de jeton. Ces valeurs se trouvent dans le labo, et c'est justement l'exercice. Les `<angles>` sont à
-remplacer par ce que tu as découvert.
+Document **autorisé**, déposé dans `~/examen/` sur la VM et distribué sur papier : il donne la **syntaxe
+générale** de ce que tu dois savoir faire. Il ne contient **aucune valeur du labo** — pas d'IP de cible, pas
+d'identifiant, pas de nom de fichier à télécharger, pas de jeton. Ces valeurs se trouvent dans le labo, et
+c'est justement l'exercice. Les `<angles>` sont à remplacer par ce que tu as découvert.
 
 Ce document t'aide à ne pas perdre de temps sur l'outil ; il ne remplace pas l'interprétation demandée :
 les conclusions (nom d'une attaque, explication d'un écart de scan, risque réel) restent à rédiger.
+
+> **Règle du jeu** : aller chercher une réponse en lisant la configuration du labo ou en interrogeant les
+> conteneurs (`docker inspect`, `docker exec`) n'est pas l'exercice demandé — et ça ne produit aucune des
+> rubriques notées (commande de découverte, condition d'accès, limite de la preuve). Tu seras interrogé là-
+> dessus à l'oral.
 
 ---
 

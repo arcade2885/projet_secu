@@ -292,11 +292,24 @@ except Exception:
 PY
 )"
 [ "$ch" = "1" ] && ok "D2 défis « Login Admin », « Manipulate Basket », « Payback Time » présents côté serveur" || ko "D2 noms de défis introuvables dans /api/Challenges"
-if [ -n "${EXAM_CTF_KEY:-}" ]; then
-    ok "D codes de session calculés (EXAM_CTF_KEY présente) :"
-    python3 "$LAB/juice_ctf_codes.py" 2>/dev/null | sed 's/^/       /'
+# La clé qui compte est celle de l'INSTANCE en cours : ce sont les codes que verra l'étudiant. Un shell
+# où une EXAM_CTF_KEY d'une session précédente est encore exportée afficherait des codes faux à recopier.
+live_key="$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' examen-juice 2>/dev/null \
+            | sed -n 's/^EXAM_CTF_KEY=//p' | head -1)"
+use_key="${EXAM_CTF_KEY:-}"
+if [ -n "$live_key" ]; then
+    if [ -n "$use_key" ] && [ "$use_key" != "$live_key" ]; then
+        ko "D : EXAM_CTF_KEY de ce shell (${use_key:0:8}…) ≠ celle de l'instance en cours (${live_key:0:8}…) — codes recalculés avec la clé de L'INSTANCE"
+    fi
+    use_key="$live_key"
 else
-    avert "EXAM_CTF_KEY non exportée : codes CTF non vérifiés (les relancer avec la clé de session)"
+    [ -n "$use_key" ] && avert "D : clé CTF de l'instance illisible (conteneur examen-juice ?) — calcul depuis votre shell"
+fi
+if [ -n "$use_key" ]; then
+    ok "D codes de session calculés pour la clé de l'instance (${use_key:0:8}…) :"
+    EXAM_CTF_KEY="$use_key" python3 "$LAB/juice_ctf_codes.py" 2>/dev/null | sed 's/^/       /'
+else
+    avert "EXAM_CTF_KEY introuvable (ni dans le shell, ni dans l'instance) : codes CTF non vérifiés"
 fi
 
 # QCM statique

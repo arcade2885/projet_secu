@@ -66,6 +66,15 @@ if ! $SUDO bash -c "$PLACE" _ "$STUDENT_HOME" captures/*.pcap; then
     exit 1
 fi
 echo "  $(ls "$STUDENT_HOME"/examen/captures/*.pcap 2>/dev/null | wc -l) capture(s) dans $STUDENT_HOME/examen/captures"
+# L'aide-mémoire de commandes est AUTORISE pendant l'examen : il est déposé à côté des captures
+# (un exemplaire papier est distribué aussi — cf. §3 de 01-environnement.md). Il ne contient aucune réponse.
+AIDE="$(cd "$LAB/.." && pwd)/04-aide-memoire-commandes.md"
+if [ -f "$AIDE" ]; then
+    $SUDO cp "$AIDE" "$STUDENT_HOME/examen/" && $SUDO chmod a+r "$STUDENT_HOME/examen/$(basename "$AIDE")" \
+        && echo "  aide-mémoire déposé : $STUDENT_HOME/examen/$(basename "$AIDE")"
+else
+    echo "  (aide-mémoire introuvable à $(basename "$AIDE") — vérifier le dépôt ; l'exemplaire papier reste nécessaire)" >&2
+fi
 echo "  dossier de rendu prêt : $STUDENT_HOME/examen-rendu"
 
 echo ""

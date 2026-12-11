@@ -171,29 +171,39 @@ de lire `employees.system_config` et son mot de passe de sauvegarde en clair. Le
 Le partage `staff` reste **protégé** (`guest ok = no`) : la note est volontairement sur le partage *public*,
 et `check-examen.sh` échoue si `staff` devient lisible sans identifiant (sinon deux chemins mènent au secret).
 
-## 6. Ce que les étudiants ne doivent pas lire (à traiter avant le test blanc)
+## 6. Secret du corrigé dans la VM : risque accepté et compensations
 
-Le labo tourne sous le compte qui a `sudo`, donc un étudiant qui y a accès peut lire des fichiers qui
-**portent les réponses** : `lab/cibles/db/init.sql` (`backup_pw`, mot de passe root), `lab/make_pcaps.py`
-(réponses des trois PCAP), et les fiches de session si elles traînent dans `lab/`.
+**Décision d'exploitation : les étudiants travaillent sur le compte `kali`, avec `sudo`** (même poste, mêmes
+droits qu'en TP — zéro surprise, et le confinement réseau reste assuré par l'absence d'adaptateur Internet,
+cf. §3). Conséquence assumée : **le secret technique est impossible** sur ce poste. Un étudiant qui le veut
+lit `lab/cibles/db/init.sql` (`backup_pw`, mot de passe root), `lab/make_pcaps.py` (réponses des trois PCAP)
+et, plus simple encore, interroge l'instance elle-même :
 
-Ce n'est pas bloquant pour le test blanc (les réponses sont recopiées à la main, pas lues), mais à resserrer :
+```bash
+docker inspect examen-juice | grep EXAM_CTF_KEY          # codes CTF de la partie D recalculables
+docker exec examen-db mysql -uroot -penumR0ot -e 'select * from employees.system_config'   # secret B2
+```
 
-1. **le plus simple** — créer un compte étudiant sans `sudo` et le faire utiliser pendant l'examen :
-   ```bash
-   sudo useradd -m etudiant && sudo passwd etudiant
-   # nmap a besoin de droits bruts pour -sn / -sS : on autorise CE binaire seul, pas sudo en général
-   echo 'etudiant ALL=(root) NOPASSWD: /usr/bin/nmap' | sudo tee /etc/sudoers.d/examen-nmap
-   ```
-   Le labo reste démarré par le compte prof (les conteneurs vivent hors de la session), l'étudiant n'a
-   besoin d'aucun droit sur `~/projet_secu` ; il travaille dans son propre `/home/etudiant/examen-rendu`.
-   **Préparer ses dossiers pour ce compte** : `bash make_session.sh --home /home/etudiant` (le script
-   copie les 3 captures et crée le dossier de rendu chez l'étudiant, avec les bonnes permissions — un
-   mot de passe sudo peut être demandé une fois).
-   L'aide-mémoire écrit `sudo nmap …` : ça fonctionne avec cette ligne sudoers, et l'étudiant ne peut ni
-   toucher iptables ni lire les fichiers du prof. Attention : sans `sudo`, le confinement réseau devient
-   **entièrement** dépendant de l'absence d'adaptateur Internet (§3, point 1) — ce qui est justement la
-   barrière retenue. À tester une fois avant le jour J (`sudo nmap -sn 172.21.0.0/24` comme `etudiant`).
-2. à défaut, déplacer les fichiers sensibles hors du dépôt avant l'accueil (`fiche-*.txt` sont déjà en
-   `chmod 600`, mais `init.sql` et `make_pcaps.py` sont lisibles par tous).
+Le `chmod 600` des fiches de session n'est donc **pas** une barrière contre l'étudiant (même compte) : c'est
+un garde-fou contre l'oubli. Ce qui tient lieu de dispositif, et s'assume à l'entretien :
+
+1. **Le barème note la chaîne de preuve, pas la valeur.** Chaque question exige la *commande de découverte*,
+   la *condition d'accès* et « ce que la preuve ne démontre pas ». Recopier `BaK-2024-c0ld!` sans avoir fait
+   le chemin partage public → compte applicatif → base ne rapporte presque rien : la réponse lue ne peut pas
+   produire les rubriques.
+2. **Tout tourne à chaque session** (seed des PCAP, clé CTF de la partie D, variante du site ACME) : recycler
+   la copie d'un autre groupe ou d'une année précédente est inopérant — les valeurs attendues ne sont plus les
+   mêmes, et `check-corrige.sh --seed N` le prouve en 30 secondes.
+3. **Contrôle oral (10-15 min)** : l'étudiant doit rejouer chez lui deux commandes de sa copie et expliquer
+   une recommandation. C'est la vérification réelle du travail, la VM n'étant pas un environnement de confiance.
+4. **Fiche de session hors de la VM** : imprimée ou déplacée sur support amovible dès la fin de `make_session.sh`
+   (elle contient les codes CTF et les réponses PCAP de CETTE session).
+5. **Restauration documentée** : avec `docker`, un étudiant peut redémarrer les cibles et perdre le mode CTF.
+   La fiche donne la commande exacte de remise en état (`export EXAM_CTF_KEY="…" && docker compose up -d`),
+   donc l'incident est neutre pour la notation.
+
+*Variante durcie, non retenue (coût/bénéfice)* : un compte étudiant sans `sudo`, avec `nmap` autorisé seul
+(`sudoers`) et les dossiers du sujet déposés chez lui — `make_session.sh --home /home/etudiant` le fait déjà,
+et une ligne sudoers suffit pour les scans. Elle rendrait les fichiers-réponses réellement inaccessibles, au
+prix d'un compte de plus à préparer dans l'instantané et d'une dépendance totale au retrait de la carte réseau.
 

@@ -2,9 +2,9 @@
 
 **Durée : 2 h · Individuel · Sans aucun accès Internet** (le pare-feu est vérifié : `curl https://example.com` doit échouer)
 **Périmètre autorisé :** les réseaux du labo `172.21.0.0/24`, `172.22.0.0/24`, `127.0.0.1:8080` et `127.0.0.1:3000`.
-Tout le reste est interdit et bloqué. **Documents autorisés :** l'aide-mémoire « commandes à connaître » remis
-en début de séance (syntaxe seule — aucune réponse du labo dedans). Aucun autre document, aucun cours, aucun
-téléphone.
+Tout le reste est interdit et bloqué. **Documents autorisés :** l'aide-mémoire « commandes à connaître »
+(`~/examen/04-aide-memoire-commandes.md`, aussi distribué sur papier) — de la syntaxe seule, aucune réponse du
+labo dedans. Aucun autre document, aucun cours, aucun téléphone.
 
 **Rendu :** dans ton dossier `~/examen-rendu/` — la **feuille de réponses** (ce fichier complété) + les
 **captures d'écran** nommées comme indiqué (`A1.png`, `B2-constat1.png`, …). Le dossier est copié sur le

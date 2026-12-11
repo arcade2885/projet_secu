@@ -87,11 +87,24 @@ fi
 
 echo "== 5. Mode CTF (partie D) =="
 docker compose logs juice 2>&1 | grep -qi "ctf validated" && ok "Juice Shop démarré en mode CTF" || ko "mode CTF non détecté dans les logs juice (NODE_ENV=ctf ?)"
-if [ -n "${EXAM_CTF_KEY:-}" ]; then
-    python3 "$LAB/juice_ctf_codes.py" >/dev/null 2>&1 && ok "codes de session calculables — les voici pour la copie prof :" || ko "juice_ctf_codes.py a échoué (python3 dispo ?)"
-    [ "$fail" -eq 0 ] && python3 "$LAB/juice_ctf_codes.py" | sed 's/^/       /'
+# La clé qui compte est celle de l'INSTANCE (codes vus par l'étudiant). Un shell avec une clé périmée
+# afficherait des codes faux à recopier dans la copie prof → on compare et on corrige le tir.
+live_key="$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' examen-juice 2>/dev/null \
+            | sed -n 's/^EXAM_CTF_KEY=//p' | head -1)"
+use_key="${EXAM_CTF_KEY:-}"
+if [ -n "$live_key" ]; then
+    if [ -n "$use_key" ] && [ "$use_key" != "$live_key" ]; then
+        ko "clé de ce shell (${use_key:0:8}…) ≠ celle de l'instance en cours (${live_key:0:8}…) — codes affichés ci-dessous avec la clé de L'INSTANCE"
+    fi
+    use_key="$live_key"
+fi
+if [ -n "$use_key" ]; then
+    EXAM_CTF_KEY="$use_key" python3 "$LAB/juice_ctf_codes.py" >/dev/null 2>&1 \
+        && ok "codes de session calculables (clé de l'instance ${use_key:0:8}…) — les voici pour la copie prof :" \
+        || ko "juice_ctf_codes.py a échoué (python3 dispo ?)"
+    [ "$fail" -eq 0 ] && EXAM_CTF_KEY="$use_key" python3 "$LAB/juice_ctf_codes.py" | sed 's/^/       /'
 else
-    avert "EXAM_CTF_KEY non exportée : codes non affichés (normal hors session d'examen)"
+    avert "EXAM_CTF_KEY introuvable (shell et instance) : codes non affichés (normal hors session d'examen)"
 fi
 
 echo "== 6. Captures de la partie C =="
@@ -125,6 +138,13 @@ else
 fi
 [ -n "$found_ren" ] && ok "dossier de rendu prêt : $found_ren" \
     || avert "~/examen-rendu absent — créé par make_session.sh"
+# L'aide-mémoire autorisé doit être présent sur la VM (déposé par make_session.sh) en plus du papier.
+aide=""
+for h in "$HOME" $(ls -d /home/* 2>/dev/null); do
+    [ -f "$h/examen/04-aide-memoire-commandes.md" ] && aide="$h/examen/04-aide-memoire-commandes.md"
+done
+[ -n "$aide" ] && ok "aide-mémoire autorisé déposé sur la VM : $aide" \
+    || avert "aide-mémoire absent du dossier ~/examen des étudiants — déposé par make_session.sh (exemplaire papier obligatoire dans ce cas)"
 
 echo ""
 echo "== Résultat : $pass vérifications OK, $fail problème(s), $warn avertissement(s) =="

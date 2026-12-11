@@ -53,14 +53,18 @@ images + PCAP + exploit-db), vérifier les 4 parties, puis snapshot « examen-ba
 cd lab && bash make_session.sh      # clé CTF fraîche + seed aléatoire + PCAP + up -d
                                     # + attente MySQL/Samba + audit check-examen.sh + fiche prof
 cd lab && bash make_session.sh --locked   # idem + exige l'étanchéité (VM sans sortie Internet)
-cd lab && bash make_session.sh --home /home/etudiant   # place les dossiers du sujet chez un compte étudiant
+cd lab && bash make_session.sh --home /home/etudiant   # (facultatif) dossiers du sujet chez un compte étudiant dédié
 ```
 
 `--locked` est le réflexe du jour J : la fiche n'est pas produite si la VM sort encore sur Internet
 (sondes DNS et IP directe) — coupez l'adaptateur dans VirtualBox et relancez avec les mêmes paramètres.
 `check-examen.sh` vérifie aussi désormais les **chaînes pédagogiques** (pas seulement « ça tourne ») : note
-IT du partage public + compte `hrapp` admis, refus du partage `staff`, présence des 3 captures dans le dossier
-des étudiants.
+IT du partage public + compte `hrapp` admis, refus du partage `staff`, présence des 3 captures et de
+l'aide-mémoire dans le dossier des étudiants.
+
+Le montage retenu fait travailler les étudiants sur le compte `kali` (avec `sudo`) : le risque que les
+fichiers-réponses du dépôt soient lisibles est **accepté et compensé** — c'est justifié en §6 de
+`01-environnement.md` (barème sur la chaîne de preuve, rotation par session, contrôle oral).
 
 Détail de ce que fait `make_session.sh` (utile à connaître pour l'entretien) :
 
@@ -69,6 +73,7 @@ Détail de ce que fait `make_session.sh` (utile à connaître pour l'entretien) 
 cd lab                                        # racine du dépôt cloné, ex. ~/projet_secu/lab
 python3 make_pcaps.py                         # → lab/captures/*.pcap
                                               # + les 3 PCAP sont copiés dans ~/examen/captures/,
+                                              #   l'aide-mémoire autorisé dans ~/examen/,
                                               #   et ~/examen-rendu/ est créé (chemins cités par le sujet)
 
 # 2. Lancer toutes les cibles (cibles TP embarquées dans lab/cibles + Juice Shop épinglé)
