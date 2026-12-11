@@ -29,6 +29,7 @@ project_examen/
 ├── 02-sujet.md                ← le sujet distribué aux étudiants (autonome, prêt à imprimer)
 ├── 03-bareme.md               ← barème, grille, mapping séances ↔ objectifs ↔ missions
 ├── 04-aide-memoire-commandes.md ← commandes à connaître (remis pendant l'examen ; aucune valeur du labo)
+├── clean-pour-etudiants.sh    ← produit une copie du dépôt sans rien de réservé au prof (à donner aux étudiants)
 ├── lab/
 │   ├── docker-compose.yml     ← environnement d'examen complet et autonome (cibles TP embarquées)
 │   ├── cibles/                ← copies conformes des cibles validées en TP1/TP2 (site, web, ssh, smb, db, snmp)
@@ -138,6 +139,30 @@ l'instance (les étudiants ne verraient alors plus la notification avec leur cod
 seule fois si on veut la preuve complète : `bash check-corrige.sh --d1-live`, puis reconstruire Juice
 Shop (`docker compose down && up -d` avec la même clé) avant de distribuer le sujet.
 
+### Donner une copie du dépôt sans rien de réservé au prof (`clean-pour-etudiants.sh`)
+
+Le dépôt porte le corrigé, le barème, les docs de montage et les générateurs de réponses : il ne doit pas
+rester sous les yeux des étudiants. Le script en produit une copie allégée (sujet + aide-mémoire + tout ce
+qu'il faut pour faire tourner le labo) puis **vérifie** qu'aucune valeur du corrigé ne subsiste dans les
+documents conservés :
+
+```bash
+cd project_examen && bash clean-pour-etudiants.sh --dry-run   # montre ce qui part, sans rien toucher
+cd project_examen && bash clean-pour-etudiants.sh             # copie propre dans ../examen-etudiants
+cd ~/projet_secu && bash clean-pour-etudiants.sh --sur-place  # sur la VM : supprime ici (avec archive)
+```
+
+Le **mode par défaut (copie sans `.git`) est celui qu'on distribue** : supprimer un fichier d'un dépôt git ne
+le supprime pas de l'historique (`git show HEAD~1:solution/corrige.md` le ressort en une seconde).
+`--sur-place` archive d'abord tout ce qu'il efface dans `../prof-sauvegarde-<date>.tar.gz`, mais rend ce poste
+incapable de préparer une session (il perd `make_session.sh`) : donc **après** la préparation, jamais avant.
+`--retirer-init-sql` enlève aussi le fichier qui contient le secret de B2 — dans ce cas ne plus jamais recréer
+les volumes (`docker compose down -v`) sur ce poste, la base serait vide.
+
+Ce qui reste lisible est assumé (§6 de `01-environnement.md`) : les mots de passe du `docker-compose.yml`, et
+surtout `sudo` + `docker` sur le compte `kali`. La notation ne repose donc pas sur le secret des fichiers,
+mais sur la chaîne de preuve exigée par le barème et sur l'entretien.
+
 ## Checklist avant le blanc (semaine de révision)
 
 - [ ] `bash lab/prep-vm.sh` sur une Kali neuve → snapshot « examen-base » → les 4 parties sont faisables sans Internet (VM sans adaptateur sortant)
@@ -147,6 +172,7 @@ Shop (`docker compose down && up -d` avec la même clé) avant de distribuer le 
 - [ ] Générer une **variante** : `bash lab/make_variante.sh --seed N` (site ACME + fiche des nouvelles réponses) pour que deux groupes ne planchent pas sur des données identiques
 - [ ] Après la variante : le script affiche déjà « CORRIGÉ CONFORME » ; sinon `bash lab/check-corrige.sh --seed N` et corriger (ou `--reset`)
 - [ ] **Déplacer les fiches hors de la VM** (`fiche-session-*.txt`, `fiche-variance-*.txt`, en mode 600) : ce sont les correctifs de la session, elles ne doivent pas rester dans `lab/` sous les yeux des étudiants
+- [ ] Préparer une **copie propre du dépôt** pour le poste des étudiants : `bash clean-pour-etudiants.sh` (le dépôt prof avec son historique git reste chez vous)
 - [ ] `git clone` du dépôt dans la VM Kali **avant** le confinement réseau (§4 de `01-environnement.md`)
 
 ## Préparation de l'entretien (10-15 min)

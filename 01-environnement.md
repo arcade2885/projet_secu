@@ -201,6 +201,10 @@ un garde-fou contre l'oubli. Ce qui tient lieu de dispositif, et s'assume à l'e
 5. **Restauration documentée** : avec `docker`, un étudiant peut redémarrer les cibles et perdre le mode CTF.
    La fiche donne la commande exacte de remise en état (`export EXAM_CTF_KEY="…" && docker compose up -d`),
    donc l'incident est neutre pour la notation.
+6. **Copie nettoyée du dépôt** : `bash clean-pour-etudiants.sh` produit un arbre sans corrigé, barème, docs de
+   montage, scripts d'audit ni générateurs — et sans `.git`, qui les conserverait dans l'historique. Le poste
+   des étudiants peut ainsi démarrer le labo (`docker compose up -d`) sans que les réponses soient accessibles
+   *par simple lecture* ; ce qui reste malgré tout atteignable via `sudo`/`docker` est rappelé par le script.
 
 *Variante durcie, non retenue (coût/bénéfice)* : un compte étudiant sans `sudo`, avec `nmap` autorisé seul
 (`sudoers`) et les dossiers du sujet déposés chez lui — `make_session.sh --home /home/etudiant` le fait déjà,
