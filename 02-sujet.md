@@ -99,7 +99,7 @@ quantité. Code de défi + phrase mécanisme + phrase défense.
 
 📸 Captures `D1-*.png` (et `bonus-*.png` si tu tentes le bonus) montrant requête trafiquée ET résultat.
 
-## Synthèse (/4) — 5 lignes maximum
+## Synthèse (/4) — 4 lignes maximum
 
 En te basant sur **tes** constats A→D : que doit corriger ACME **en premier**, et pourquoi ?
 Hiérarchise tes corrections (deux ou trois priorités) et indique pour chacune **comment vérifier**
