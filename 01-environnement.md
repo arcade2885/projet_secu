@@ -25,8 +25,9 @@ Total ≈ **2,4 Go**. Préparation prof :
 
 ```bash
 # Clé factice : nécessaire juste pour l'interpolation du compose, jamais embarquée dans les images.
-cd lab && EXAM_CTF_KEY="prep-pull-only" docker compose build --pull && \
-    EXAM_CTF_KEY="prep-pull-only" docker compose pull   # avant le blocage réseau (ou prep-vm.sh)
+# ssh/smb se construisent depuis ./cibles (pas d'image registre) → pull limité aux autres services.
+cd lab && EXAM_CTF_KEY="prep-pull-only" docker compose build --pull ssh smb && \
+    EXAM_CTF_KEY="prep-pull-only" docker compose pull acme-site web redis silent db snmp juice
 python3 make_pcaps.py                        # génère lab/captures/*.pcap (scapy nécessaire une fois)
 searchsploit -u                              # base exploit-db hors ligne (partie B, optionnelle)
 export EXAM_CTF_KEY="$(openssl rand -hex 16)"   # clé CTF de la session → partie D (voir README)

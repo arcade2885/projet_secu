@@ -42,7 +42,10 @@ echo "=== 3/5 Images de l'examen (~2,4 Go, à tirer maintenant qu'Internet exist
 # Le compose exige EXAM_CTF_KEY (garde-fou pour le jour de l'examen). Pour un simple pull/build,
 # une valeur factice suffit : les variables d'environnement ne sont PAS embarquées dans les
 # images — la vraie clé de session se définit au moment du `docker compose up` (voir §sessions).
-( cd "$LAB" && EXAM_CTF_KEY="prep-pull-only" docker compose build --pull && EXAM_CTF_KEY="prep-pull-only" docker compose pull )
+# NB : on liste les services explicitement — `ssh` et `smb` se construisent depuis ./cibles
+# (aucune image correspondante sur un registre ; un `pull` global échouerait sur eux).
+( cd "$LAB" && EXAM_CTF_KEY="prep-pull-only" docker compose build --pull ssh smb \
+    && EXAM_CTF_KEY="prep-pull-only" docker compose pull acme-site web redis silent db snmp juice )
 
 echo "=== 4/5 Captures de la partie C (seed par défaut ; re-générer par session) ==="
 python3 "$LAB/make_pcaps.py"
