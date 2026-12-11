@@ -13,10 +13,13 @@ share de collecte en fin de séance. Une réponse sans preuve (capture ou sortie
 | Partie | Temps conseillé | Points |
 |---|---|---|
 | A — Exposition OSINT d'ACME | 20 min | /3 |
-| B — Surface d'attaque du réseau interne | 30 min | /4 |
-| C — Analyse des captures de l'incident | 25 min | /4 |
-| D — Audit du site e-commerce | 30 min | /4 |
-| QCM + synthèse finale | 15 min | /5 |
+| B — Surface d'attaque du réseau interne | 28 min | /4 |
+| C — Analyse des captures de l'incident | 23 min | /4 |
+| D — Audit du site e-commerce | 27 min | /4 |
+| QCM + synthèse finale | 12 min | /5 |
+
+> Les temps conseillés font **110 min sur 120** : garde 10 min de réserve. Si une partie déborde,
+> passe à la suivante et reviens-y à la fin.
 
 > Déjà en marche au début de l'examen : le site ACME (`http://localhost:8080`), les cibles internes,
 > Juice Shop (`http://localhost:3000`). Les captures de l'incident sont dans `~/examen/captures/`.
@@ -96,18 +99,16 @@ client non contrôlée), **soit** obtenir un total négatif en modifiant une qua
 
 📸 Captures `D1-*.png`, `D2-*.png` montrant requête trafiquée ET résultat.
 
-## QCM (/4) — une réponse par question, pas de justification
+## QCM (/3) — une réponse par question, pas de justification
 
-1. Lequel ne touche **jamais** les systèmes de la cible ? a) `nmap -sn` · b) lire un whois public · c) `smbclient -L`
-2. Le base64 est… a) un chiffrement réversible avec clé · b) un encodage réversible sans clé · c) une fonction de hachage
-3. L'ARP spoofing est possible car ARP… a) n'authentifie aucune réponse, elle est crue par défaut · b) chiffre mal ses requêtes · c) dépend du DNS
-4. Un SYN flood épuise… a) la bande passante uniquement · b) la file de demi-connexions du serveur (disponibilité) · c) le cache ARP des clients
-5. La parade structurelle contre les injections SQL est… a) filtrer les apostrophes · b) la requête paramétrée · c) cacher les messages d'erreur
-6. Contre un IDOR, le serveur doit… a) encodifier les identifiants (base64) · b) vérifier à chaque requête que l'objet appartient à l'appelant · c) désactiver JavaScript
-7. Un binaire avec le bit **SUID** s'exécute… a) avec les droits du propriétaire (souvent root) · b) uniquement en tant que root · c) avec les droits de l'utilisateur, sans exception
-8. Après un empoisonnement de cache DNS, la supercherie disparaît quand… a) le serveur redémarre obligatoirement · b) le TTL des enregistrements injectés expire · c) jamais
+1. Le base64 est… a) un chiffrement réversible avec clé · b) un encodage réversible sans clé · c) une fonction de hachage
+2. L'ARP spoofing est possible car ARP… a) n'authentifie aucune réponse, elle est crue par défaut · b) chiffre mal ses requêtes · c) dépend du DNS
+3. Un SYN flood épuise… a) la bande passante uniquement · b) la file de demi-connexions du serveur (disponibilité) · c) le cache ARP des clients
+4. La parade structurelle contre les injections SQL est… a) filtrer les apostrophes · b) la requête paramétrée · c) cacher les messages d'erreur
+5. Contre un IDOR, le serveur doit… a) encodifier les identifiants (base64) · b) vérifier à chaque requête que l'objet appartient à l'appelant · c) désactiver JavaScript
+6. Un binaire avec le bit **SUID** s'exécute… a) avec les droits du propriétaire (souvent root) · b) uniquement en tant que root · c) avec les droits de l'utilisateur, sans exception
 
-## Synthèse (/1) — 3 lignes maximum
+## Synthèse (/2) — 4 lignes maximum
 
 En te basant sur **tes** constats A→D : que doit corriger ACME **en premier**, et pourquoi ?
 Comment vérifier la correction sans casser les usages légitimes ?
@@ -145,6 +146,6 @@ Redis invisible au scan par défaut parce que… ; `172.22.0.14` muette en TCP p
 **D1 :** code de défi = `______` · mécanisme = … · défense = …
 **D2 (choix : IDOR / quantité) :** code de défi = `______` · mécanisme = … · défense = …
 
-**QCM :** 1_ 2_ 3_ 4_ 5_ 6_ 7_ 8_
+**QCM :** 1_ 2_ 3_ 4_ 5_ 6_
 
 **Synthèse :** …

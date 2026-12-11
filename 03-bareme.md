@@ -10,7 +10,7 @@ Chaque TP du cours se termine par une section « Pour l'examen » ; l'examen la 
 | B — Recon active | TP2 | host discovery, TCP/UDP, service/version et **limites du scan** ; invité vs compte fourni vs secret exposé ; protection adaptée + vérification sans casser l'usage | /4 |
 | C — Captures | TP3 | pourquoi ARP/DNS/TCP « croient ce qu'on leur dit » ; lire une trace en clair ; une parade par attaque ; triade CIA (l'examen vise le **défenseur**, cohérent avec le bonus Cap ou Pcap) | /4 |
 | D — Web | TP4 + TP5 | injection : la saisie change le sens de la requête → paramétrage ; contrôle d'accès : l'ID client ne prouve rien → deny by default | /4 |
-| QCM + synthèse | toutes (dont concepts TP6) | SUID, TTL, demi-connexions… ; prioriser et justifier une correction | /5 |
+| QCM + synthèse | toutes (dont concepts TP6) | SUID, encodage, demi-connexions… ; prioriser et justifier une correction | /5 |
 
 **Exigence du projet : ≥ 3 séances → 5 couvertes (+ concepts de la 6ᵉ en QCM).**
 
@@ -36,8 +36,8 @@ Chaque TP du cours se termine par une section « Pour l'examen » ; l'examen la 
 | C3 | flood + « SYN sans ACK en masse / sources usurpées » + disponibilité + **syncookies** (ou pare-feu de rate-limiting) | /1,25 |
 | D1 | code de défi + phrase mécanisme (fermeture de chaîne/commentaire SQL) + défense paramétrage | /2 |
 | D2 | idem pour IDOR (`bid`) ou quantité négative (validation serveur des invariants) | /2 |
-| QCM | 0,5 par bonne réponse, pas de point négatif | /4 |
-| Synthèse | hiérarchise à partir **de ses constats** et donne une vérification non cassante | /1 |
+| QCM | 0,5 par bonne réponse (6 questions), pas de point négatif | /3 |
+| Synthèse | hiérarchise à partir **de ses constats** (1) + donne une vérification non cassante (1) | /2 |
 
 **Règles de correction :** ne pas retirer de points pour la syntaxe d'une commande (le cours dit
 « pas à apprendre par cœur ») ; exiger en revanche que la preuve soit **l'output réel** obtenu pendant
@@ -51,8 +51,10 @@ l'examen. Une réponse recopiée d'un TP sans preuve produite aujourd'hui = moit
    indices du score board et le lien vers les solutions GitHub.
 2. `make_pcaps.py --seed N` : change les IP/MAC/adresses e-mail et le mot de passe volé des PCAP
    → rien ne peut être récité d'un camarade. Consigner le seed utilisé dans la copie du prof.
-3. Éditer avant session la copie du site ACME (partie A) : dates du salon, nom du comptable,
-   jetons `ACME{…}` différents — les questions sont génériques, seule la réponse change.
+3. **Optionnel, à la main** : éditer avant session la copie du site ACME (`cibles/site/`, puis
+   `docker compose restart acme-site`) : dates du salon, nom du comptable, jetons `ACME{…}`
+   différents — les questions sont génériques, seule la réponse change. `check-corrige.sh` vérifie
+   le profil A2 par rôle et reste vert quelle que soit l'édition.
 4. Alterner les deux choix de D2 entre salles (Manipulate Basket vs Payback Time).
 
 ## Méthodologie des QCM

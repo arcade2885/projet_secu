@@ -21,8 +21,6 @@ done
 for c in john searchsploit burpsuite; do   # bonus d'examen : absence = avertissement seulement
     command -v "$c" >/dev/null && ok "outil bonus : $c" || avert "outil bonus absent : $c (non bloquant)"
 done
-command -v qrencode >/dev/null && ok "outil prof : qrencode (rotation du jeton QR de la variante)" \
-    || avert "qrencode absent : make_variante.sh ne pourra pas faire tourner le jeton Wi-Fi (à installer AVANT l'instantané)"
 
 echo "== 2. Conteneurs =="
 if ! docker info >/dev/null 2>&1; then

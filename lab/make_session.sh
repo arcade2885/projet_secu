@@ -10,19 +10,22 @@
 #   bash make_session.sh --key maCle --skip-check
 #   bash make_session.sh --locked               # exige l'étanchéité réseau (VM sans sortie Internet)
 #   bash make_session.sh --home /home/etudiant  # place les fichiers du sujet chez un compte étudiant dédié
-#   bash make_session.sh --copie /chemin        # destination de la copie étudiante (défaut ~/examen-etudiants)
-#   bash make_session.sh --sans-clean           # ne produit pas la copie pour les étudiants en fin de course
-#   bash make_session.sh --vm-propre            # JOUR J : nettoie le dépôt sur place (voir l'étape 5/5)
+#   bash make_session.sh --sans-clean           # ne nettoie PAS le dépôt en fin de course (tests, préparation)
+#
+# ⚠️ Étape 5/5 : par défaut le script appelle clean-pour-etudiants.sh, qui nettoie CE dépôt sur place
+#    (corrigé, barème, docs de montage, scripts prof et dossier .git supprimés — après archive). Les
+#    étudiants travaillent donc dans ce seul dossier. Pour préparer une autre session : restaurer
+#    l'archive, ou repartir de l'instantané « examen-base » + re-clone.
 #
 # ⚠️ La fiche générée contient les CORRECTIFS de la session (codes CTF + réponses PCAP).
-#    Imprimez-la / archivez-la HORS de la VM des étudiants, et ne la laissez pas dans le dépôt.
+#    Elle est déplacée dans ~/examen-fiches/ par l'étape 5/5 : à sortir de la VM (impression, clé USB).
 # =============================================================================
 set -euo pipefail
 LAB="$(cd "$(dirname "$0")" && pwd)"
 cd "$LAB"
 
 SEED="" ; KEY="" ; SKIP_CHECK=0 ; LOCKED=0 ; STUDENT_HOME="$HOME"
-SANS_CLEAN=0 ; VM_PROPRE=0 ; COPIE=""
+SANS_CLEAN=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --seed)       SEED="$2"; shift 2 ;;
@@ -30,12 +33,24 @@ while [ $# -gt 0 ]; do
         --locked)     LOCKED=1; shift ;;
         --skip-check) SKIP_CHECK=1; shift ;;
         --home)       STUDENT_HOME="$2"; shift 2 ;;
-        --copie)      COPIE="$2"; shift 2 ;;
         --sans-clean) SANS_CLEAN=1; shift ;;
-        --vm-propre)  VM_PROPRE=1; shift ;;
-        *) echo "Option inconnue : $1 (--seed N | --key K | --skip-check | --locked | --home /home/compte | --copie /chemin | --sans-clean | --vm-propre)" >&2; exit 2 ;;
+        *) echo "Option inconnue : $1 (--seed N | --key K | --skip-check | --locked | --home /home/compte | --sans-clean)" >&2; exit 2 ;;
     esac
 done
+
+# Le dépôt d'un poste déjà nettoyé ne contient plus ces fichiers : mieux vaut le dire ici que de
+# laisser python3 répondre « No such file or directory » au milieu de la préparation.
+manquants=""
+for f in make_pcaps.py juice_ctf_codes.py check-examen.sh; do
+    [ -e "$LAB/$f" ] || manquants="$manquants $f"
+done
+if [ -n "$manquants" ]; then
+    echo "Dépôt incomplet$manquants — ce poste a probablement déjà été nettoyé pour les étudiants." >&2
+    echo "Reprendre un dépôt prof complet :" >&2
+    echo "    tar xzf ~/prof-sauvegarde-*.tar.gz -C $(dirname "$LAB")      # l'archive créée par le nettoyage" >&2
+    echo "  ou re-cloner depuis le dépôt prof (VM restaurée sur « examen-base »)." >&2
+    exit 1
+fi
 
 [ -n "$KEY" ]  || KEY="$(openssl rand -hex 16)"
 [ -n "$SEED" ] || SEED="$(( RANDOM % 90000 + 1000 ))"
@@ -151,13 +166,14 @@ echo "=== 4/5 Fiche session (copie prof) ==="
     sed -n '/^{/,/^}/p' <<<"$ANSWERS"
     echo ""
     echo "--- Rappels avant distribution du sujet ---"
-    echo "  * Variante du site ACME : bash make_variante.sh --seed $SEED (nouvelle fiche de réponses A)"
+    echo "  * Variante optionnelle du site ACME (partie A) : éditer cibles/site/ à la main, puis"
+    echo "    docker compose restart acme-site — check-corrige.sh vérifie le profil A2 par rôle"
     echo "  * Chaîne B2 à connaître : note SMB publique it-migration-note.txt -> compte applicatif"
     echo "    hrapp (lecture seule) -> employees.system_config.backup_pw. Si la base a été créée AVANT"
     echo "    l'ajout de ce compte : docker compose down -v && docker compose up -d (mêmes paramètres)."
     echo "  * Fichiers étudiants placés dans ~/examen/captures et ~/examen-rendu"
-    echo "  * Copie du dépôt sans rien de prof : produite en 5/5 (~/examen-etudiants) -- relançable :"
-    echo "      bash clean-pour-etudiants.sh --remplacer"
+    echo "  * Dépôt nettoyé pour les étudiants en 5/5 (sur place, .git supprimé) -- cette fiche est alors"
+    echo "    déplacée dans ~/examen-fiches/. Session suivante : restaurer l'archive prof ou re-cloner."
     echo "  * Vérifier le confinement réseau (pas d'adaptateur Internet sur la VM ; cf. §3)"
     echo "  * Cette fiche = correctif de CETTE session : à archiver hors de la VM des étudiants."
 } > "$FICHE"
@@ -169,20 +185,19 @@ echo "Fiche écrite dans : $LAB/$FICHE"
 
 # --------------------------------------------------------------------------- 5/5
 echo ""
-echo "=== 5/5 Ce qui reste accessible aux étudiants ==="
-# Le dépôt porte le corrigé, le barème, les docs de montage et les générateurs de réponses. Une fois la
-# session vérifiée, on en produit une copie allégée (sujet + aide-mémoire + de quoi faire tourner le labo) :
-# c'est elle que les étudiants peuvent ouvrir. Le dépôt prof, lui, reste intact — donc relançable.
+echo "=== 5/5 Nettoyage du dépôt pour les étudiants ==="
+# Les étudiants travaillent DANS ce clone : il est donc nettoyé sur place — corrigé, barème, docs de montage,
+# scripts prof, et le dossier .git (dans un clone, l'historique rendrait chaque version du corrigé). Déclenché
+# seulement ici, donc APRÈS l'audit de 3/5 : un échec de check-examen.sh sort avant la fiche et avant ceci.
 CLEAN="$(cd "$LAB/.." && pwd)/clean-pour-etudiants.sh"
-COPIE="${COPIE:-$HOME/examen-etudiants}"
 if [ ! -f "$CLEAN" ]; then
     echo "  clean-pour-etudiants.sh introuvable à la racine du dépôt — rien n'est nettoyé (dépôt incomplet ?)" >&2
 elif [ "$SANS_CLEAN" -eq 1 ]; then
     echo "  (--sans-clean : dépôt laissé tel quel — solution/corrige.md et lab/*.sh restent lisibles)"
-elif [ "$VM_PROPRE" -eq 1 ]; then
-    # JOUR J : plus aucun document prof sur ce poste. La fiche est déplacée HORS du dépôt d'abord (sinon
-    # elle finirait seulement dans l'archive), puis nettoyage sur place — le script de nettoyage part en
-    # dernier, et celui-ci avec lui (il est dans la liste). Chemins absolus : rien ne dépend du dossier courant.
+    echo "  ⚠ À nettoyer avant l'arrivée des étudiants : bash $CLEAN" >&2
+else
+    # La fiche porte les correctifs de la session : déplacée HORS du dépôt d'abord, sinon elle ne finirait
+    # que dans l'archive. Chemins absolus — rien ne dépend du dossier courant.
     FICHES="$HOME/examen-fiches"
     if mkdir -p "$FICHES" && mv "$LAB/$FICHE" "$FICHES/"; then
         echo "  fiche déplacée hors du dépôt : $FICHES/$FICHE"
@@ -191,19 +206,10 @@ elif [ "$VM_PROPRE" -eq 1 ]; then
         # (le motif lab/fiche-*.txt la couvre) — mais il faut le savoir avant de distribuer.
         echo "  ⚠ Fiche déplacée avec difficulté : vérifier qu'elle est bien dans $FICHES ou dans l'archive." >&2
     fi
-    echo "  ⚠ Ce poste ne pourra plus préparer de session. Pour la suivante : git -C $(dirname "$LAB") checkout -- ."
+    [ "$SKIP_CHECK" -eq 1 ] && echo "  ⚠ Audit sauté (--skip-check) : nettoyage d'un environnement non vérifié." >&2
+    echo "  ⚠ Ce poste ne pourra plus préparer de session (ni faire 'git pull')."
+    echo "    Session suivante : tar xzf ~/prof-sauvegarde-*.tar.gz -C $(dirname "$LAB")   ou re-clone depuis « examen-base »."
     echo "  ⚠ Fiche et archive restent lisibles par un compte sudo : sortez-les de la VM avant l'arrivée des étudiants."
     echo ""
-    bash "$CLEAN" --sur-place; exit $?
-else
-    # La copie n'est produite qu'ici, donc APRÈS l'audit de 3/5 (un échec de check-examen.sh sort avant).
-    [ "$SKIP_CHECK" -eq 1 ] && echo "  ⚠ Audit sauté (--skip-check) : la copie est produite sans vérification de l'environnement." >&2
-    if bash "$CLEAN" --out "$COPIE" --remplacer; then
-        echo "  copie étudiante à jour : $COPIE (dépôt prof intact, relances possibles)"
-    else
-        # Copie refusée ou contrôle [!!] : la session est prête, mais rien ne doit être distribué tel quel.
-        echo "  ⚠ Copie NON produite ou non validée — lire le message ci-dessus avant de la distribuer." >&2
-        echo "    Le dépôt prof reste utilisable ; relancer seulement le nettoyage :" >&2
-        echo "      bash $CLEAN --out $COPIE --remplacer" >&2
-    fi
+    bash "$CLEAN"; exit $?
 fi

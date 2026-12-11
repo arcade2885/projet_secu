@@ -189,10 +189,9 @@ ce que le code en déduit.
 
 ## QCM — notions à revoir (les réponses ne sont pas ici)
 
-Ce qui est demandé, c'est de savoir distinguer : opération **passive vs active** (ce qui touche ou non la
-cible) · **encodage vs chiffrement vs hachage** · ARP : ce qui rend une réponse crue · SYN flood : quelle
-ressource s'épuise exactement · parade *structurelle* aux injections SQL · IDOR : quel contrôle manque côté
-serveur · ce que fait le bit **SUID** · empoisonnement de cache DNS : ce qui fait expirer la supercherie.
+Ce qui est demandé, c'est de savoir distinguer : **encodage vs chiffrement vs hachage** · ARP : ce qui
+rend une réponse crue · SYN flood : quelle ressource s'épuise exactement · parade *structurelle* aux
+injections SQL · IDOR : quel contrôle manque côté serveur · ce que fait le bit **SUID**.
 
 ## Ce qui n'est PAS demandé (et donc absent de la VM)
 

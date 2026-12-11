@@ -22,8 +22,7 @@ sudo apt update
 # NB : le plugin `docker compose` n'existe PAS en paquet dans les dépôts Kali (vérifié sur
 # pkg.kali.org) → installé en binaire officiel, méthode indépendante de la distribution.
 sudo apt install -y docker.io redis-tools smbclient default-mysql-client \
-    snmp binwalk zbar-tools python3-scapy qrencode
-# qrencode sert au prof uniquement : make_variante.sh regenere files/qr.png avec un jeton Wi-Fi different
+    snmp binwalk zbar-tools python3-scapy
 
 if ! docker compose version >/dev/null 2>&1; then
     echo "--- Plugin 'docker compose' absent → installation du binaire officiel Docker ---"
@@ -73,7 +72,7 @@ Puis, AVANT CHAQUE session (depuis le snapshot « examen-base ») :
   export EXAM_CTF_KEY="$(openssl rand -hex 16)"   # clé CTF de la session
   python3 lab/make_pcaps.py --seed <N>            # PCAP de la session
   python3 lab/juice_ctf_codes.py                  # codes -> recopier dans la copie prof
-  (éditer la copie du site ACME : dates, noms, jetons ACME{...})
+  (optionnel) éditer la copie du site ACME : dates, noms, jetons ACME{...}
 
 Et pour le confinement réseau : voir §3 de 01-environnement.md — le plus simple est
 de NE PAS brancher d'adaptateur Internet sur la VM pendant l'examen (le labo tourne

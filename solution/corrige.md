@@ -7,7 +7,7 @@ la copie prof avant la session.
 ## Partie A — OSINT (site local `http://localhost:8080`)
 
 Trouvailles acceptées (5 attendues, au choix parmi) — *les valeurs exactes changent si la copie du
-site a été éditée pour la variante* :
+site a été éditée à la main avant session (variante optionnelle)* :
 
 | Information | Source | Méthode | Volontaire ? |
 |---|---|---|---|
@@ -30,9 +30,11 @@ défaut : **Nadia Peeters**, ordres du **vendredi**) · écrire au nom du **CEO 
 frapper pendant son **absence annoncée au salon** (par défaut EuroElec, **17–20 novembre**), le jour des
 paiements. Chaque ligne doit citer sa source sur le site.
 
-> Ces quatre valeurs **tournent d'une session à l'autre** (`make_variante.sh`) : la réponse exacte du
-> groupe est dans `fiche-variance-*.txt` générée avec la fiche de session. Le barème reste identique —
-> ce qui est noté, c'est la chaîne de déduction (rôle → e-mail → fenêtre d'absence → moment), pas les noms.
+> Ces quatre valeurs sont celles **par défaut** du site. Tu peux les faire tourner d'une session à
+> l'autre en éditant **à la main** `cibles/site/` avant la session (variante optionnelle) :
+> `check-corrige.sh` vérifie le profil A2 par rôle (comptable / jour de paiement / salon / CEO), il
+> reste donc vert quelle que soit l'édition. Le barème reste identique — ce qui est noté, c'est la
+> chaîne de déduction (rôle → e-mail → fenêtre d'absence → moment), pas les noms.
 
 ## Partie B — réseau interne
 
@@ -127,7 +129,7 @@ et re-vérifie une fois contre la notification affichée.
 
 ## QCM — réponses
 
-1-b · 2-b · 3-a · 4-b · 5-b · 6-b · 7-a · 8-b
+1-b · 2-a · 3-b · 4-b · 5-b · 6-a
 
 ## Points de vigilance pendant la session
 

@@ -149,15 +149,15 @@ Dans les trois cas le contrôle d'étanchéité reste valable : `curl -m 5 https
 
 ## 5. Espace de travail des étudiants et chaîne de la partie B
 
-**Trois emplacements, créés par `make_session.sh`**, parce que le sujet y renvoie les étudiants (captures à
-analyser, document autorisé, rendu à déposer) :
+**Trois dossiers créés par `make_session.sh`**, parce que le sujet y renvoie les étudiants (captures à
+analyser, document autorisé, rendu à déposer), **plus le clone du dépôt** dans lequel ils travaillent :
 
 | Emplacement | Contenu | Vérifié par |
 |---|---|---|
 | `~/examen/captures/` | les **3 PCAP de la session** (recopiés depuis `lab/captures/`, anciens fichiers supprimés) | `check-examen.sh` §7 (exige 3 fichiers) |
 | `~/examen/04-aide-memoire-commandes.md` | l'aide-mémoire autorisé (aucune valeur du labo), déposé à chaque session | `check-examen.sh` §7 |
 | `~/examen-rendu/` | vide — l'étudiant y écrit sa feuille + ses captures, le prof le collecte en fin de séance | `check-examen.sh` §7 |
-| `~/examen-etudiants/` | copie du dépôt **nettoyée de tout ce qui est réservé au prof** (étape 5/5, sans `.git`) — cf. §6 | contrôles intégrés à `clean-pour-etudiants.sh` |
+| `~/projet_secu/` (le clone) | l'énoncé et tout ce qui fait tourner le labo, **nettoyé de tout ce qui est réservé au prof, `.git` compris** (étape 5/5) — cf. §6 | contrôles intégrés à `clean-pour-etudiants.sh` |
 
 **Le second constat de B2 est entièrement découvrable** (aucun identifiant à distribuer) :
 `cibles/smb/public/it-migration-note.txt` — note de migration « laissée ici par erreur » sur le partage
@@ -193,24 +193,26 @@ un garde-fou contre l'oubli. Ce qui tient lieu de dispositif, et s'assume à l'e
    la *condition d'accès* et « ce que la preuve ne démontre pas ». Recopier `BaK-2024-c0ld!` sans avoir fait
    le chemin partage public → compte applicatif → base ne rapporte presque rien : la réponse lue ne peut pas
    produire les rubriques.
-2. **Tout tourne à chaque session** (seed des PCAP, clé CTF de la partie D, variante du site ACME) : recycler
+2. **Tout tourne à chaque session** (seed des PCAP, clé CTF de la partie D ; variante manuelle du site en option) : recycler
    la copie d'un autre groupe ou d'une année précédente est inopérant — les valeurs attendues ne sont plus les
    mêmes, et `check-corrige.sh --seed N` le prouve en 30 secondes.
 3. **Contrôle oral (10-15 min)** : l'étudiant doit rejouer chez lui deux commandes de sa copie et expliquer
    une recommandation. C'est la vérification réelle du travail, la VM n'étant pas un environnement de confiance.
 4. **Fiche de session hors de la VM** : imprimée ou déplacée sur support amovible dès la fin de `make_session.sh`
-   (elle contient les codes CTF et les réponses PCAP de CETTE session). `make_session.sh --vm-propre` la déplace
-   déjà dans `~/examen-fiches/` avant de nettoyer le dépôt — mais un compte sudo y accède encore, donc
-   l'impression ou le support amovible restent nécessaires avant l'arrivée des étudiants.
+   (elle contient les codes CTF et les réponses PCAP de CETTE session). L'étape 5/5 la déplace déjà dans
+   `~/examen-fiches/` avant de nettoyer le dépôt — mais un compte sudo y accède encore, donc l'impression ou le
+   support amovible restent nécessaires avant l'arrivée des étudiants.
 5. **Restauration documentée** : avec `docker`, un étudiant peut redémarrer les cibles et perdre le mode CTF.
    La fiche donne la commande exacte de remise en état (`export EXAM_CTF_KEY="…" && docker compose up -d`),
    donc l'incident est neutre pour la notation.
-6. **Copie nettoyée du dépôt, produite automatiquement** : l'étape 5/5 de `make_session.sh` appelle
-   `clean-pour-etudiants.sh`, qui fabrique dans `~/examen-etudiants` un arbre sans corrigé, barème, docs de
-   montage, scripts d'audit ni générateurs — et **sans `.git`**, qui les conserverait dans l'historique. Les
-   réponses ne sont donc plus atteignables par simple lecture sur ce poste ; il faut `sudo` ou `docker`, et le
-   sujet ne demande ni l'un ni l'autre (l'environnement est démarré par le prof, et la garde `${EXAM_CTF_KEY}`
-   du `docker-compose.yml` empêche un étudiant de relancer les cibles avec une clé au hasard).
+6. **Le clone lui-même est nettoyé, `.git` supprimé** : l'étape 5/5 de `make_session.sh` appelle
+   `clean-pour-etudiants.sh`, qui efface dans `~/projet_secu` le corrigé, le barème, les docs de montage, les
+   scripts d'audit et les générateurs — **et le dossier `.git`**, dont l'historique rendrait chaque version du
+   corrigé accessible (`git show HEAD~1:solution/corrige.md`). Les étudiants n'ont qu'un seul dossier, celui
+   reçu par `git clone`, et les réponses ne sont plus atteignables par simple lecture : il faut `sudo` ou
+   `docker`, que le sujet ne demande pas (l'environnement est démarré par le prof, et la garde `${EXAM_CTF_KEY}`
+   du `docker-compose.yml` empêche un étudiant de relancer les cibles avec une clé au hasard). Contrepartie
+   assumée : ce poste ne prépare plus de session — on restaurera l'archive prof ou l'instantané.
 
 *Variante durcie, non retenue (coût/bénéfice)* : un compte étudiant sans `sudo`, avec `nmap` autorisé seul
 (`sudoers`) et les dossiers du sujet déposés chez lui — `make_session.sh --home /home/etudiant` le fait déjà,

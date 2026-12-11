@@ -78,8 +78,8 @@ if [ "$code" = "200" ] && grep -q 'notes.txt' "$TMP/files.html"; then
 else
     avert "A8 autoindex /files/ non listé (HTTP $code) — les fichiers restent accessibles par URL directe"
 fi
-# Les valeurs du site sont volontairement variables (make_variante.sh) : on verifie que chaque
-# element du profil A2 est present ET decouvrable, et on affiche la valeur de CETTE session.
+# Les valeurs du site peuvent etre editees a la main avant session (variante optionnelle) :
+# on verifie que chaque element du profil A2 est present ET decouvrable, et on affiche la valeur de CETTE session.
 compta="$(curl -s -m 5 http://localhost:8080/contact.html | sed -n 's|.*service comptabilite (\([^)]*\)).*|\1|p' | head -1)"
 [ -n "$compta" ] && ok "A9 profil A2 : cible = $compta (comptabilite, factures)" || ko "A9 contact.html ne designe plus la comptabilite par un nom"
 jour="$(curl -s -m 5 http://localhost:8080/contact.html | sed -n 's|.*Paiements traites chaque \([a-z]*\)\..*|\1|p' | head -1)"
@@ -314,7 +314,7 @@ fi
 
 # QCM statique
 echo "== QCM (statique, aucune dépendance à l'environnement) =="
-echo "  clé du corrigé : 1-b · 2-b · 3-a · 4-b · 5-b · 6-b · 7-a · 8-b"
+echo "  clé du corrigé : 1-b · 2-a · 3-b · 4-b · 5-b · 6-a"
 
 echo ""
 echo "== Résultat : $pass réponses vérifiées, $fail problème(s), $warn avertissement(s) =="
