@@ -11,6 +11,7 @@
 #   bash clean-pour-etudiants.sh --dry-run          montre ce qui serait enlevé, ne touche à rien
 #   bash clean-pour-etudiants.sh --sur-place        supprime DANS CE dépôt (archive .tar.gz avant)
 #   bash clean-pour-etudiants.sh --out /chemin      autre destination que le dossier par défaut
+#   bash clean-pour-etudiants.sh --remplacer        écrase une copie déjà produite (relances)
 #   bash clean-pour-etudiants.sh --retirer-init-sql enlève aussi lab/cibles/db/init.sql
 #
 # Pourquoi une copie par défaut : le dépôt est un clone git. Supprimer un fichier
@@ -22,15 +23,16 @@ set -euo pipefail
 
 SRC="$(cd "$(dirname "$0")" && pwd)"
 OUT="$SRC/../examen-etudiants"
-DRY=0 ; INPLACE=0 ; WITH_INIT=0
+DRY=0 ; INPLACE=0 ; WITH_INIT=0 ; REPLACE=0
 
 while [ $# -gt 0 ]; do
     case "$1" in
         --dry-run|-n) DRY=1 ;;
         --sur-place)  INPLACE=1 ;;
+        --remplacer|-f) REPLACE=1 ;;
         --out)        OUT="${2:?--out attend un dossier}"; shift ;;
         --retirer-init-sql) WITH_INIT=1 ;;
-        -h|--help)    sed -n '2,20p' "$0"; exit 0 ;;
+        -h|--help)    sed -n '2,21p' "$0"; exit 0 ;;
         *) echo "Option inconnue : $1 (voir --help)" >&2; exit 2 ;;
     esac
     shift
@@ -129,15 +131,26 @@ if [ "$INPLACE" -eq 0 ]; then
     case "$DEST" in
         "$SRC"|"$SRC"/*) echo "⚠ --out doit être HORS du dépôt (copie en cours d'écriture sur elle-même)." >&2; exit 1 ;;
     esac
+    # Relance possible (make_session.sh régénère la copie à chaque session) : --remplacer n'écrase que
+    # ce QUE CE SCRIPT a produit (fichier marqueur) ou un dossier vide — jamais un arbre au hasard.
     if [ -e "$DEST" ]; then
-        echo ""
-        echo "⚠ $DEST existe déjà — relancer avec --out /chemin/vide, ou le supprimer d'abord." >&2
-        exit 1
+        produite_ici=0
+        if [ -f "$DEST/.copie-etudiants" ]; then produite_ici=1; fi
+        if [ -z "$(ls -A "$DEST" 2>/dev/null)" ]; then produite_ici=1; fi
+        if [ "$REPLACE" -eq 1 ] && [ "$produite_ici" -eq 1 ]; then
+            rm -rf "$DEST" ; echo "Copie précédente remplacée (--remplacer)"
+        else
+            echo "" >&2
+            echo "⚠ $DEST existe déjà et n'a pas été produite ici — --out /chemin/vide, ou --remplacer." >&2
+            exit 1
+        fi
     fi
     mkdir -p "$DEST"
     # tar plutôt que cp : on exclut .git (l'historique contient corrigé + barème + fiches) et les
     # fiches de session, qui ne sont même pas copiées avant d'être supprimées de la copie.
     ( cd "$SRC" && tar cf - --exclude=./.git --exclude='./lab/fiche-*.txt' . ) | ( cd "$DEST" && tar xf - )
+    echo "Copie distribuée aux étudiants — produite $(date '+%Y-%m-%d %H:%M') par clean-pour-etudiants.sh" \
+        > "$DEST/.copie-etudiants"
     echo ""
     echo "Copie créée dans $DEST (sans dossier .git)"
 fi

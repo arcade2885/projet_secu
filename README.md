@@ -34,7 +34,7 @@ project_examen/
 │   ├── docker-compose.yml     ← environnement d'examen complet et autonome (cibles TP embarquées)
 │   ├── cibles/                ← copies conformes des cibles validées en TP1/TP2 (site, web, ssh, smb, db, snmp)
 │   ├── prep-vm.sh             ← prépare la VM Kali UNE fois avant le snapshot « examen-base »
-│   ├── make_session.sh        ← prépare UNE session : clé+seed+PCAP+up+audit+fiche prof (le réflexe du jour J)
+│   ├── make_session.sh        ← prépare UNE session : clé+seed+PCAP+up+audit+fiche prof+copie étudiante (réflexe du jour J)
 │   ├── check-examen.sh        ← vérifie l'environnement complet (conteneurs, cibles, CTF, PCAP) → exit 0 = prêt
 │   ├── check-corrige.sh       ← rejoue les questions A→D et vérifie que le corrigé est conforme au vivant
 │   ├── make_variante.sh       ← fait tourner le site ACME (salon, comptable, CEO, jetons) + imprime les nouvelles réponses
@@ -53,12 +53,17 @@ images + PCAP + exploit-db), vérifier les 4 parties, puis snapshot « examen-ba
 ```bash
 cd lab && bash make_session.sh      # clé CTF fraîche + seed aléatoire + PCAP + up -d
                                     # + attente MySQL/Samba + audit check-examen.sh + fiche prof
+                                    # + copie du dépôt nettoyée dans ~/examen-etudiants (5/5)
 cd lab && bash make_session.sh --locked   # idem + exige l'étanchéité (VM sans sortie Internet)
 cd lab && bash make_session.sh --home /home/etudiant   # (facultatif) dossiers du sujet chez un compte étudiant dédié
+cd lab && bash make_session.sh --vm-propre  # JOUR J : déplace la fiche hors du dépôt puis nettoie CE poste
 ```
 
 `--locked` est le réflexe du jour J : la fiche n'est pas produite si la VM sort encore sur Internet
 (sondes DNS et IP directe) — coupez l'adaptateur dans VirtualBox et relancez avec les mêmes paramètres.
+La dernière étape (`5/5`) ne se déclenche **qu'après un audit vert** : `check-examen.sh` en échec fait
+sortir le script avant la fiche et avant toute copie. Deux options pour y déroger : `--sans-clean`
+(laisser le dépôt tel quel, utile en test) et `--copie /chemin` (autre destination que `~/examen-etudiants`).
 `check-examen.sh` vérifie aussi désormais les **chaînes pédagogiques** (pas seulement « ça tourne ») : note
 IT du partage public + compte `hrapp` admis, refus du partage `staff`, présence des 3 captures et de
 l'aide-mémoire dans le dossier des étudiants.
@@ -86,6 +91,9 @@ bash check-examen.sh          # audit complet automatisé (conteneurs, cibles, C
 
 # 3. Vérifier que l'examen est bien étanche (le pare-feu examen bloque tout sortant)
 curl -m 5 https://example.com && echo "FUITRE — corriger le pare-feu" || echo "OK hors-ligne"
+
+# 4. Copie du dépôt sans rien de prof, à donner aux étudiants   → étape 5/5 du script (après audit vert)
+bash ../clean-pour-etudiants.sh --out ~/examen-etudiants --remplacer
 ```
 
 ### Faire tourner le site ACME d'une session à l'autre (`make_variante.sh`)
@@ -144,20 +152,29 @@ Shop (`docker compose down && up -d` avec la même clé) avant de distribuer le 
 Le dépôt porte le corrigé, le barème, les docs de montage et les générateurs de réponses : il ne doit pas
 rester sous les yeux des étudiants. Le script en produit une copie allégée (sujet + aide-mémoire + tout ce
 qu'il faut pour faire tourner le labo) puis **vérifie** qu'aucune valeur du corrigé ne subsiste dans les
-documents conservés :
+documents conservés. **`make_session.sh` l'appelle tout seul en 5/5**, une fois l'audit vert : la copie se
+retrouve dans `~/examen-etudiants`, écrasée à chaque nouvelle session (`--remplacer`).
 
 ```bash
-cd project_examen && bash clean-pour-etudiants.sh --dry-run   # montre ce qui part, sans rien toucher
-cd project_examen && bash clean-pour-etudiants.sh             # copie propre dans ../examen-etudiants
-cd ~/projet_secu && bash clean-pour-etudiants.sh --sur-place  # sur la VM : supprime ici (avec archive)
+cd lab && bash make_session.sh                     # produit ~/examen-etudiants à la fin (5/5)
+cd ~/projet_secu && bash clean-pour-etudiants.sh --dry-run   # montre ce qui part, sans rien toucher
+bash clean-pour-etudiants.sh                       # copier seul : ../examen-etudiants
+bash clean-pour-etudiants.sh --out /chemin --remplacer       # autre destination, relances acceptées
+cd ~/projet_secu && bash clean-pour-etudiants.sh --sur-place  # JOUR J : supprime ici (avec archive)
 ```
 
 Le **mode par défaut (copie sans `.git`) est celui qu'on distribue** : supprimer un fichier d'un dépôt git ne
 le supprime pas de l'historique (`git show HEAD~1:solution/corrige.md` le ressort en une seconde).
-`--sur-place` archive d'abord tout ce qu'il efface dans `../prof-sauvegarde-<date>.tar.gz`, mais rend ce poste
-incapable de préparer une session (il perd `make_session.sh`) : donc **après** la préparation, jamais avant.
+`--remplacer` n'écrase que ce que le script a produit lui-même (fichier marqueur `.copie-etudiants`) ou un
+dossier vide : il refuse d'effacer un arbre qu'il n'a pas créé. `--sur-place` (ou `make_session.sh --vm-propre`)
+archive d'abord tout ce qu'il efface dans `../prof-sauvegarde-<date>.tar.gz`, mais rend ce poste incapable de
+préparer une session (il perd `make_session.sh`) : donc **après** la préparation, jamais avant. La fiche de
+session est déplacée dans `~/examen-fiches/` par `--vm-propre` — et sortez-la de la VM, un compte sudo la lit.
 `--retirer-init-sql` enlève aussi le fichier qui contient le secret de B2 — dans ce cas ne plus jamais recréer
 les volumes (`docker compose down -v`) sur ce poste, la base serait vide.
+
+Le script **s'efface lui-même** en fin de course (en copie : absent de la copie ; en `--sur-place` : archivé
+puis supprimé) — ses motifs de contrôle énumèrent les mots de passe du labo.
 
 Ce qui reste lisible est assumé (§6 de `01-environnement.md`) : les mots de passe du `docker-compose.yml`, et
 surtout `sudo` + `docker` sur le compte `kali`. La notation ne repose donc pas sur le secret des fichiers,
@@ -171,8 +188,8 @@ mais sur la chaîne de preuve exigée par le barème et sur l'entretien.
 - [ ] Tester le blocage pare-feu : VM adaptateur sortant coupé → `bash lab/make_session.sh --locked` refuse la fiche si elle sort encore ; vérifier aussi `searchsploit` hors ligne
 - [ ] Générer une **variante** : `bash lab/make_variante.sh --seed N` (site ACME + fiche des nouvelles réponses) pour que deux groupes ne planchent pas sur des données identiques
 - [ ] Après la variante : le script affiche déjà « CORRIGÉ CONFORME » ; sinon `bash lab/check-corrige.sh --seed N` et corriger (ou `--reset`)
-- [ ] **Déplacer les fiches hors de la VM** (`fiche-session-*.txt`, `fiche-variance-*.txt`, en mode 600) : ce sont les correctifs de la session, elles ne doivent pas rester dans `lab/` sous les yeux des étudiants
-- [ ] Préparer une **copie propre du dépôt** pour le poste des étudiants : `bash clean-pour-etudiants.sh` (le dépôt prof avec son historique git reste chez vous)
+- [ ] **Déplacer les fiches hors de la VM** (`fiche-session-*.txt`, `fiche-variance-*.txt`, en mode 600) : ce sont les correctifs de la session, elles ne doivent pas rester dans `lab/` sous les yeux des étudiants — ou lancer `make_session.sh --vm-propre`, qui déplace la fiche dans `~/examen-fiches/` et nettoie le poste
+- [ ] Vérifier la **copie étudiante** produite en 5/5 (`~/examen-etudiants`) : le script y valide déjà `docker compose config` avec une clé factice — les étudiants ne démarrent pas compose eux-mêmes (l'environnement vient de `make_session.sh`), donc la garde `${EXAM_CTF_KEY}` ne les gêne jamais. Le dépôt prof, avec son historique git, reste chez vous
 - [ ] `git clone` du dépôt dans la VM Kali **avant** le confinement réseau (§4 de `01-environnement.md`)
 
 ## Préparation de l'entretien (10-15 min)
