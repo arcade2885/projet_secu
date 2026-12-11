@@ -1,0 +1,87 @@
+# Projet — Concevoir l'examen du cours « Sécurité des réseaux »
+
+Examen **2 h, sans Internet**, individuel, couvrant **5 séances de TP** (TP1 OSINT, TP2 recon active,
+TP3 attaques réseau, TP4 injections web, TP5 contrôle d'accès). Conçu pour tourner à 100 % en local :
+**le pare-feu n'autorise aucun site sortant** — choix assumé et justifié dans `01-environnement.md`.
+
+## Scénario de l'examen (vue d'ensemble)
+
+> « ACME-BE t'embauche comme junior en sécurité. La semaine a été mauvaise : la direction s'inquiète
+> de son exposition publique, le réseau interne doit être audité, trois captures ont été relevées sur
+> le switch pendant un incident, et le nouveau site e-commerce doit être testé avant ouverture. »
+
+| Partie | Séance couverte | Ce que l'étudiant fait | Temps | Points |
+|---|---|---|---|---|
+| **A — Exposition OSINT** | TP1 | Analyse la copie locale du site ACME (hors ligne) : trouvailles sourcées, profil de la cible | 20 min | 3 |
+| **B — Surface d'attaque** | TP2 | Scanne les segments `172.21/22`, complète une carte, rédige 2 constats au format preuve/condition/risque/recommandation | 30 min | 4 |
+| **C — L'incident vu par le défenseur** | TP3 | Analyse 3 PCAP (ARP poisoning + Telnet volé · DNS spoofé · SYN flood) : identifier, prouver, défendre | 25 min | 4 |
+| **D — Audit du site e-commerce** | TP4+TP5 | Juice Shop local : SQLi login + IDOR ou quantité négative → codes de défi comme preuve + phrases mécanisme/défense | 30 min | 4 |
+| **QCM + synthèse** | toutes | 8 QCM théoriques + priorisation « quoi corriger en premier » | 15 min | 5 (QCM 4 + synthèse 1) |
+
+**Total : /20.** TP6 est volontairement exclu (justification dans `03-bareme.md`).
+
+## Contenu du dossier
+
+```
+project_examen/
+├── README.md                  ← ce fichier
+├── 01-environnement.md        ← IMAGES VM + PROGRAMMES + PARE-FEU (la partie exigée en tête de rendu)
+├── 02-sujet.md                ← le sujet distribué aux étudiants (autonome, prêt à imprimer)
+├── 03-bareme.md               ← barème, grille, mapping séances ↔ objectifs ↔ missions
+├── lab/
+│   ├── docker-compose.yml     ← environnement d'examen complet (réutilise les cibles validées des TPs)
+│   ├── make_pcaps.py          ← génère les 3 PCAP de la partie C (à lancer une fois par le prof)
+│   └── juice_ctf_codes.py     ← calcule les codes CTF de la session pour la copie prof (partie D)
+└── solution/
+    └── corrige.md             ← corrigé prof + points de contrôle + variantes anti-recyclage
+```
+
+## Démarrer l'environnement d'examen (prof ou test blanc)
+
+```bash
+# 1. Générer les captures une fois pour toutes (nécessite scapy : sudo apt install python3-scapy)
+cd project_examen/lab && python3 make_pcaps.py        # → lab/captures/*.pcap
+
+# 2. Lancer toutes les cibles (réutilise les fichiers validés des TP1/TP2 + Juice Shop épinglé)
+export EXAM_CTF_KEY="$(openssl rand -hex 16)"         # clé CTF de la SESSION (anti-recyclage, partie D)
+docker compose up -d          # premier lancement : ~2 Go d'images à tirer — À FAIRE AVANT le confinement réseau
+python3 juice_ctf_codes.py    # codes attendus des défis → recopier dans la copie prof
+docker compose ps             # tout doit être Up ; MySQL/Samba ~90 s au premier démarrage
+
+# 3. Vérifier que l'examen est bien étanche (le pare-feu examen bloque tout sortant)
+curl -m 5 https://example.com && echo "FUITRE — corriger le pare-feu" || echo "OK hors-ligne"
+```
+
+## Checklist avant le blanc (semaine de révision)
+
+- [ ] `docker compose up -d` depuis une VM propre → les 4 parties sont faisables sans Internet
+- [ ] Chronométrer chaque partie en faisant soi-même le sujet (cible : finir avec 10 min de marge)
+- [ ] Vérifier que chaque question a une réponse **vérifiable en 30 s** dans le corrigé
+- [ ] Tester le blocage pare-feu (commande ci-dessus) + vérifier `searchsploit` hors ligne
+- [ ] Générer une **variante** (voir `solution/corrige.md`) pour que deux groupes ne planchent pas sur des données identiques
+
+## Préparation de l'entretien (10-15 min)
+
+Questions probables du prof, à savoir défendre :
+1. **Pourquoi des PCAP plutôt que des attaques live en partie C ?** → sécurité (jamais d'attaque réelle
+   même en labo pendant un examen), stabilité (pas de dépendance aux images SEED/au réseau), et
+   l'examen teste la compréhension, pas la frappe ; le TP3 avait déjà posé ce cadre (« côté défense »).
+2. **Pourquoi aucun site autorisé au pare-feu ?** → tout est local par construction ; la moindre
+   autorisation (moteur de recherche, dictionnaire en ligne) recrée une inégalité d'accès et un risque
+   de fuite. Les seules ressources légitimes (images, `searchsploit -u`, apt) sont préparées **avant** le confinement.
+3. **Pourquoi TP6 hors examen ?** → son image + Metasploit pèsent lourd, une chaîne complète d'exploitation
+   ne se valide pas en 2 h avec 4 autres parties ; ses concepts (pivot, SUID) sont déjà interrogés en QCM/synthèse.
+4. **Qu'est-ce qui empêche le recyclage des fiches de TP ?** → trois couches indépendantes : les codes
+   CTF de la partie D sont des `HMAC_SHA1(clé_de_session, nom)` recalculés à chaque examen ; les PCAP
+   sont régénérés par seed (IP/MAC/identifiants volés différents) ; la copie du site ACME est éditée
+   avant session. Et toutes les questions exigent une preuve produite **pendant** l'examen.
+
+## Ressources extérieures utilisées (et pourquoi)
+
+| Ressource | Usage dans l'examen |
+|---|---|
+| [Pwning OWASP Juice Shop — chapitre CTF](https://pwning.owasp-juice.shop/companion-guide/latest/part4/ctf.html) + code source `lib/utils.ts` (v20.3.0) | Mode CTF de la partie D : codes de défi = `HMAC_SHA1(CTF_KEY, nom)` → anti-recyclage par rotation de clé ; le mode masque aussi indices et lien GitHub (anti-solution en ligne). Vérifié dans le code source, pas seulement dans la doc. |
+| [juice-shop-ctf-cli](https://github.com/juice-shop/juice-shop-ctf) | Option conservée si on veut un jour un vrai score board CTFd ; non requis ici (l'examen n'a qu'une poignée de défis, le code noté suffit). |
+| [Wireshark SampleCaptures](https://wiki.wireshark.org/SampleCaptures) et la liste de PCAP publics de [NetreSec](https://www.netresec.com/?page=PcapFiles) | Banque d'exemples de référence pour calibrer la difficulté des captures de la partie C ; nos PCAP à nous restent générés par script (réponses reproductibles par seed). |
+| Framework [CCA — Cybersecurity Curriculum Assessment](https://dl.acm.org/doi/10.1145/3430857) (Sherman et al., best paper CSE 2021) | Méthodologie des QCM : scénario + racine + distracteurs fondés sur les conceptions erronées connues (cf. `03-bareme.md`). |
+| [Hackazon](https://github.com/appsecco/hackazon) (app e-commerce vulnérable alternative) | Piste écartée pour le cœur de l'examen (pas de codes de défi vérifiables, maintenance incertaine), mais documentée comme variante possible si on veut tester le **transfert** sur une application que les étudiants n'ont jamais vue. |
