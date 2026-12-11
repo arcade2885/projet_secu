@@ -22,7 +22,8 @@ sudo apt update
 # NB : le plugin `docker compose` n'existe PAS en paquet dans les dépôts Kali (vérifié sur
 # pkg.kali.org) → installé en binaire officiel, méthode indépendante de la distribution.
 sudo apt install -y docker.io redis-tools smbclient default-mysql-client \
-    snmp binwalk zbar-tools python3-scapy
+    snmp binwalk zbar-tools python3-scapy qrencode
+# qrencode sert au prof uniquement : make_variante.sh regenere files/qr.png avec un jeton Wi-Fi different
 
 if ! docker compose version >/dev/null 2>&1; then
     echo "--- Plugin 'docker compose' absent → installation du binaire officiel Docker ---"

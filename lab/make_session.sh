@@ -8,6 +8,7 @@
 #   cd lab && bash make_session.sh              # tout aléatoire (recommandé)
 #   bash make_session.sh --seed 1234            # seed imposé (pour rejouer une session)
 #   bash make_session.sh --key maCle --skip-check
+#   bash make_session.sh --locked               # exige l'étanchéité réseau (VM sans sortie Internet)
 #
 # ⚠️ La fiche générée contient les CORRECTIFS de la session (codes CTF + réponses PCAP).
 #    Imprimez-la / archivez-la HORS de la VM des étudiants, et ne la laissez pas dans le dépôt.
@@ -16,13 +17,13 @@ set -euo pipefail
 LAB="$(cd "$(dirname "$0")" && pwd)"
 cd "$LAB"
 
-SEED="" ; KEY="" ; SKIP_CHECK=0
+SEED="" ; KEY="" ; SKIP_CHECK=0 ; LOCKED=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --seed)       SEED="$2"; shift 2 ;;
         --key)        KEY="$2";  shift 2 ;;
-        --skip-check) SKIP_CHECK=1; shift ;;
-        *) echo "Option inconnue : $1 (--seed N | --key K | --skip-check)" >&2; exit 2 ;;
+        --locked)     LOCKED=1; shift ;;
+        *) echo "Option inconnue : $1 (--seed N | --key K | --skip-check | --locked)" >&2; exit 2 ;;
     esac
 done
 
@@ -30,7 +31,7 @@ done
 [ -n "$SEED" ] || SEED="$(( RANDOM % 90000 + 1000 ))"
 export EXAM_CTF_KEY="$KEY"
 
-FICHE="fiche-session-$(date +%Y%m%d-%H%M).txt"
+FICHE="fiche-session-$(date +%Y%m%d-%H%M%S).txt"   # secondes : deux sessions rapprochees ne s'ecrasent pas
 
 echo "=== 1/4 Captures de la partie C (seed $SEED) ==="
 ANSWERS="$(python3 make_pcaps.py --seed "$SEED" --print-answers)"
@@ -70,6 +71,23 @@ else
     echo "(--skip-check : audit ignoré)"
 fi
 
+if [ "$LOCKED" -eq 1 ]; then
+    # Deux sondes : l'une teste DNS+sortie, l'autre une IP publique directe (une sortie qui passerait
+    # en ignorant le DNS doit être détectée aussi). Les réseaux Docker du labo ne passent pas par là.
+    fuite=""
+    curl -m 5 -s -o /dev/null https://example.com && fuite="$fuite DNS+HTTP(example.com)"
+    curl -m 5 -s -o /dev/null http://9.9.9.9/      && fuite="$fuite IP-directe(9.9.9.9)"
+    if [ -n "$fuite" ]; then
+        echo "" >&2
+        echo "FUITRE : la VM atteint encore Internet$fuite — fiche session NON générée." >&2
+        echo "Couper l'adaptateur sortant (VirtualBox : Configuration → Réseau → Câble débranché, ou" >&2
+        echo "désactiver l'adaptateur NAT), puis relancer sans changer les paramètres :" >&2
+        echo "    bash make_session.sh --seed $SEED --key \"$KEY\" --locked" >&2
+        exit 1
+    fi
+    echo "Confinement réseau vérifié : aucune sortie Internet (DNS et IP directe bloqués)."
+fi
+
 echo ""
 echo "=== 4/4 Fiche session (copie prof) ==="
 {
@@ -93,5 +111,6 @@ echo "=== 4/4 Fiche session (copie prof) ==="
 } > "$FICHE"
 
 cat "$FICHE"
+chmod 600 "$FICHE"   # correctif de session : seul le prof doit pouvoir la lire
 echo ""
 echo "Fiche écrite dans : $LAB/$FICHE"

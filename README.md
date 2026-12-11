@@ -35,6 +35,7 @@ project_examen/
 │   ├── make_session.sh        ← prépare UNE session : clé+seed+PCAP+up+audit+fiche prof (le réflexe du jour J)
 │   ├── check-examen.sh        ← vérifie l'environnement complet (conteneurs, cibles, CTF, PCAP) → exit 0 = prêt
 │   ├── check-corrige.sh       ← rejoue les questions A→D et vérifie que le corrigé est conforme au vivant
+│   ├── make_variante.sh       ← fait tourner le site ACME (salon, comptable, CEO, jetons) + imprime les nouvelles réponses
 │   ├── make_pcaps.py          ← génère les 3 PCAP de la partie C (à lancer une fois par le prof)
 │   └── juice_ctf_codes.py     ← calcule les codes CTF de la session pour la copie prof (partie D)
 └── solution/
@@ -50,7 +51,11 @@ images + PCAP + exploit-db), vérifier les 4 parties, puis snapshot « examen-ba
 ```bash
 cd lab && bash make_session.sh      # clé CTF fraîche + seed aléatoire + PCAP + up -d
                                     # + attente MySQL/Samba + audit check-examen.sh + fiche prof
+cd lab && bash make_session.sh --locked   # idem + exige l'étanchéité (VM sans sortie Internet)
 ```
+
+`--locked` est le réflexe du jour J : la fiche n'est pas produite si la VM sort encore sur Internet
+(sondes DNS et IP directe) — coupez l'adaptateur dans VirtualBox et relancez avec les mêmes paramètres.
 
 Détail de ce que fait `make_session.sh` (utile à connaître pour l'entretien) :
 
@@ -70,6 +75,23 @@ bash check-examen.sh          # audit complet automatisé (conteneurs, cibles, C
 curl -m 5 https://example.com && echo "FUITRE — corriger le pare-feu" || echo "OK hors-ligne"
 ```
 
+### Faire tourner le site ACME d'une session à l'autre (`make_variante.sh`)
+
+La partie A repose sur des valeurs (comptable, CEO, salon et ses dates, jour des paiements, jetons
+`ACME{...}`). `make_variante.sh` les fait tourner, redémarre `acme-site`, **relit le site servi** et écrit
+une `fiche-variance-*.txt` avec les nouvelles réponses attendues : plus rien à recopier à la main.
+
+```bash
+cd lab && bash make_variante.sh --seed 30483   # variante aléatoire + restart + vérification croisée
+bash make_variante.sh --variant 3              # même variante, rejouable à l'identique
+bash make_variante.sh --reset                  # revient au site d'origine (dépôt ou miroir)
+```
+
+Il ne touche **pas** aux réponses de la partie C (seed) ni aux codes CTF de la partie D (clé) : ce sont
+deux axes d'anti-recyclage indépendants. `check-corrige.sh` vérifie le profil A2 par **rôle** (comptable /
+jour de paiement / salon / CEO), donc il reste vert quelle que soit la variante, et affiche les valeurs de
+la session en cours.
+
 ### Vérifier que les réponses attendues sont justes (`check-corrige.sh`)
 
 `check-examen.sh` prouve que l'environnement **tourne** ; `check-corrige.sh` va plus loin : il rejoue
@@ -81,8 +103,8 @@ admin de Juice Shop).
 cd lab && bash check-corrige.sh --seed 30483    # seed = celui de la fiche session en cours
 ```
 
-À lancer systématiquement après une retouche manuelle des cibles (variante du site ACME : dates du
-salon, nom du comptable, jetons `ACME{...}`) — il dit immédiatement si une réponse attendue a disparu.
+À lancer systématiquement après une retouche des cibles (le `--seed` de `make_variante.sh` le fait déjà) —
+il dit immédiatement si une réponse attendue a disparu.
 Avec `--seed N`, la comparaison des PCAP devient stricte : les identifiants volés dans les captures
 doivent être ceux que le générateur produit pour ce seed (détecte un `captures/` non régénéré).
 Sortie : « CORRIGÉ CONFORME » et code 0, sinon liste des divergences `[!!]`.
@@ -98,9 +120,10 @@ Shop (`docker compose down && up -d` avec la même clé) avant de distribuer le 
 - [ ] `bash lab/prep-vm.sh` sur une Kali neuve → snapshot « examen-base » → les 4 parties sont faisables sans Internet (VM sans adaptateur sortant)
 - [ ] Chronométrer chaque partie en faisant soi-même le sujet (cible : finir avec 10 min de marge)
 - [ ] Vérifier que chaque question a une réponse **vérifiable en 30 s** dans le corrigé
-- [ ] Tester le blocage pare-feu (commande ci-dessus) + vérifier `searchsploit` hors ligne
-- [ ] Générer une **variante** (voir `solution/corrige.md`) pour que deux groupes ne planchent pas sur des données identiques
-- [ ] Après la variante : `bash lab/check-corrige.sh --seed N` → « CORRIGÉ CONFORME » (les réponses attendues existent toujours dans l'environnement)
+- [ ] Tester le blocage pare-feu : VM adaptateur sortant coupé → `bash lab/make_session.sh --locked` refuse la fiche si elle sort encore ; vérifier aussi `searchsploit` hors ligne
+- [ ] Générer une **variante** : `bash lab/make_variante.sh --seed N` (site ACME + fiche des nouvelles réponses) pour que deux groupes ne planchent pas sur des données identiques
+- [ ] Après la variante : le script affiche déjà « CORRIGÉ CONFORME » ; sinon `bash lab/check-corrige.sh --seed N` et corriger (ou `--reset`)
+- [ ] **Déplacer les fiches hors de la VM** (`fiche-session-*.txt`, `fiche-variance-*.txt`, en mode 600) : ce sont les correctifs de la session, elles ne doivent pas rester dans `lab/` sous les yeux des étudiants
 - [ ] `git clone` du dépôt dans la VM Kali **avant** le confinement réseau (§4 de `01-environnement.md`)
 
 ## Préparation de l'entretien (10-15 min)

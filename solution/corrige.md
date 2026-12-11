@@ -24,10 +24,15 @@ site a été éditée pour la variante* :
 Exemples de « fuite volontaire » : le communiqué de presse, l'organigramme, le QR client.
 Non volontaire : tout ce qui est dans les métadonnées / code source.
 
-**A2 — profil :** convaincre **Nadia Peeters (comptabilité, ordres du vendredi)** · écrire au nom de
-`j.lefevre@acme-be.example` (format `initiale.prenom@…` déduit des e-mails publiés + auteur PDF) ·
-frapper pendant son absence annoncée au salon EuroElec **17–20 novembre**, un vendredi. Chaque ligne
-doit citer sa source sur le site.
+**A2 — profil :** convaincre **la personne de la comptabilité citée dans `contact.html`** (valeurs par
+défaut : **Nadia Peeters**, ordres du **vendredi**) · écrire au nom du **CEO listé dans `equipe.html`**
+(par défaut `j.lefevre@acme-be.example`, format « première lettre du prénom + nom » publié sur la page) ·
+frapper pendant son **absence annoncée au salon** (par défaut EuroElec, **17–20 novembre**), le jour des
+paiements. Chaque ligne doit citer sa source sur le site.
+
+> Ces quatre valeurs **tournent d'une session à l'autre** (`make_variante.sh`) : la réponse exacte du
+> groupe est dans `fiche-variance-*.txt` générée avec la fiche de session. Le barème reste identique —
+> ce qui est noté, c'est la chaîne de déduction (rôle → e-mail → fenêtre d'absence → moment), pas les noms.
 
 ## Partie B — réseau interne
 

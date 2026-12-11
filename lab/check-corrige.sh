@@ -78,12 +78,16 @@ if [ "$code" = "200" ] && grep -q 'notes.txt' "$TMP/files.html"; then
 else
     avert "A8 autoindex /files/ non listé (HTTP $code) — les fichiers restent accessibles par URL directe"
 fi
-curl -s -m 5 http://localhost:8080/contact.html | grep -q 'Nadia Peeters' \
-    && ok "A9 profil A2 : Nadia Peeters citée sur le site" || ko "A9 Nadia Peeters absente du site"
-curl -s -m 5 http://localhost:8080/blog.html | grep -q 'EuroElec' \
-    && ok "A9 profil A2 : salon EuroElec annoncé (absence datée)" || ko "A9 salon EuroElec absent du blog"
-curl -s -m 5 http://localhost:8080/equipe.html | grep -q 'Lefevre' \
-    && ok "A9 profil A2 : Jean Lefevre (CEO) identifié" || ko "A9 Jean Lefevre absent de l'équipe"
+# Les valeurs du site sont volontairement variables (make_variante.sh) : on verifie que chaque
+# element du profil A2 est present ET decouvrable, et on affiche la valeur de CETTE session.
+compta="$(curl -s -m 5 http://localhost:8080/contact.html | sed -n 's|.*service comptabilite (\([^)]*\)).*|\1|p' | head -1)"
+[ -n "$compta" ] && ok "A9 profil A2 : cible = $compta (comptabilite, factures)" || ko "A9 contact.html ne designe plus la comptabilite par un nom"
+jour="$(curl -s -m 5 http://localhost:8080/contact.html | sed -n 's|.*Paiements traites chaque \([a-z]*\)\..*|\1|p' | head -1)"
+[ -n "$jour" ] && ok "A9 profil A2 : jour des paiements = $jour (fenetre de l'attaque)" || ko "A9 jour de paiement absent de contact.html"
+salon="$(curl -s -m 5 http://localhost:8080/blog.html | sed -n 's|.*<h3>ACME au salon \([^<]*\)</h3>.*|\1|p' | head -1)"
+[ -n "$salon" ] && ok "A9 profil A2 : absence annoncee = $salon" || ko "A9 plus aucun salon annonce dans blog.html (absence datee introuvable)"
+ceo="$(curl -s -m 5 http://localhost:8080/equipe.html | sed -n 's|.*<li>\(.*\) - CEO</li>.*|\1|p' | head -1)"
+[ -n "$ceo" ] && ok "A9 profil A2 : CEO a impersonifier = $ceo (e-mail deduit du format publie)" || ko "A9 aucun CEO liste dans equipe.html"
 
 # ---------------------------------------------------------------- Partie B ----
 echo "== Partie B — carte réseau et constats (réseaux Docker) =="
