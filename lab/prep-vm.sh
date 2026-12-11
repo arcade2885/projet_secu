@@ -38,6 +38,13 @@ echo "=== 2/5 Docker pour l'utilisateur courant (compte PROF uniquement) ==="
 sudo usermod -aG docker "$USER"
 echo "-> Relance la session (ou newgrp docker) avant de continuer si c'est la 1re fois."
 
+# Client MySQL : le serveur du labo présente un certificat auto-signé ; le client MariaDB de Kali
+# vérifie cette chaîne par défaut et refuse la connexion (ERROR 2026). Sans ce fichier, la partie B
+# est injoignable depuis la VM. make_session.sh le repose à chaque session (idempotent).
+if ! grep -q 'ssl-verify-server-cert' "$HOME/.my.cnf" 2>/dev/null; then
+    cp "$LAB/conf/my.cnf" "$HOME/.my.cnf" && echo "client MySQL configuré : $HOME/.my.cnf"
+fi
+
 echo "=== 3/5 Images de l'examen (~2,4 Go, à tirer maintenant qu'Internet existe) ==="
 # Le compose exige EXAM_CTF_KEY (garde-fou pour le jour de l'examen). Pour un simple pull/build,
 # une valeur factice suffit : les variables d'environnement ne sont PAS embarquées dans les

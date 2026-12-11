@@ -38,6 +38,11 @@ echo "$ANSWERS" | sed -n '/^{/,/^}/p'
 
 echo ""
 echo "=== 2/4 Démarrage de l'environnement (clé CTF de session générée) ==="
+# Client MySQL : le serveur du labo a un certificat auto-signé ; sans ça, le client de Kali échoue
+# en ERROR 2026 et la partie B devient injoignable pour les étudiants (cf. conf/my.cnf).
+if ! grep -q 'ssl-verify-server-cert' "$HOME/.my.cnf" 2>/dev/null; then
+    cp conf/my.cnf "$HOME/.my.cnf" && echo "client MySQL configuré : $HOME/.my.cnf"
+fi
 docker compose up -d
 
 echo "--- En attente de MySQL et Samba (~90 s au premier démarrage)… ---"

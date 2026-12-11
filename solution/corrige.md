@@ -52,6 +52,10 @@ Redis : port non inclus dans les 1000 ports par défaut de nmap. `.14` LAN : son
   ou SMB `public` accessible en invité (`smbclient //…/public -N`). Condition : accès réseau seul.
 - *Secret découvert* : `policy.txt` (SMB public) mentionne la sauvegarde → table `system_config` de
   MySQL contient un mot de passe de backup **en clair** (`mysql … -e "select * from employees.system_config"`).
+  - Commande qui passe dans la VM : `mysql -h 172.22.0.12 -uroot -penumR0ot -N -e "select * from employees.system_config"`.
+    Elle exige le réglage `~/.my.cnf` (`ssl-verify-server-cert=0`, reposé par `make_session.sh`) : MySQL 8.0
+    présente un certificat auto-signé et le client de Kali le refuse sinon (`ERROR 2026`). Un groupe bloqué là
+    n'a pas échoué sur la question — débloquer avec le flag, ne pas donner la réponse.
 
 Pour chaque constat, points clés du barème : condition d'accès exacte ; risque réel (écriture Redis /
 rebond backup) ; **« ce que la preuve ne démontre pas »** — ex. : lire `INFO` ≠ écrire une clé ; voir le

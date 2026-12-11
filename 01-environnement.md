@@ -64,6 +64,13 @@ Tout est déjà utilisé en TP — l'examen n'introduit aucun outil nouveau.
 
 Inutiles et donc absents : `setoolkit`, Metasploit, outils d'attaque live ARP/DNS/TCP du TP3.
 
+Un réglage propre au labo est posé dans `~/.my.cnf` par `prep-vm.sh` (et reposé à chaque session par
+`make_session.sh`) depuis `lab/conf/my.cnf` : MySQL 8.0 présente un certificat **auto-signé** que le
+client MariaDB de Kali vérifie par défaut, d'où `ERROR 2026 … self-signed certificate in certificate
+chain` et une base RH illisible depuis la VM. La ligne `ssl-verify-server-cert=0` lève cette
+vérification pour ce réseau Docker isolé — en production on signerait le certificat par une CA interne
+au lieu d'éteindre la vérification (bon point à défendre à l'entretien).
+
 ## 3. Pare-feu de l'examen — sites autorisés
 
 **Liste des sites autorisés à traverser le pare-feu : AUCUN.** L'examen est confiné à 100 % :

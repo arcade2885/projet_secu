@@ -105,17 +105,24 @@ elif [ "$banner" != "${banner#ERR}" ]; then ko "B1 ssh 172.21.0.11 : connexion i
 else ko "B1 ssh 172.21.0.11 : bannière '$banner' ≠ attendu OpenSSH_8.9p1 — mettre à jour le corrigé"; fi
 redis_v="$(redis-cli -h 172.21.0.13 INFO server 2>/dev/null | grep -o 'redis_version:[0-9.]*')"
 [ "$redis_v" = "redis_version:7.4.11" ] && ok "B1 redis 172.21.0.13 : $redis_v (répond SANS mot de passe)" || ko "B1 redis : version/accès inattendu ($redis_v)"
-# Client MySQL de la VM (MariaDB sur Kali) : la sortie d'erreur est conservée pour le diagnostic,
-# et un contrôle « depuis le conteneur » permet de séparer un problème client d'un problème serveur.
-my_q()  { mysql --connect-timeout=5 -h 172.22.0.12 -uroot -penumR0ot -N -e "$1" 2>"$TMP/my.err"; }
+# Le client MariaDB de Kali vérifie le certificat auto-signé du serveur MySQL 8 → ERROR 2026.
+# En session, ~/.my.cnf (posé par make_session.sh) règle ça pour les étudiants ; ici on teste les
+# variantes dans l'ordre et la première qui passe sert aussi pour la requête B2.
+MYOPT="" ; my_v=""
+for opt in "" "--ssl-verify-server-cert=0" "--ssl=0"; do
+    out="$(mysql --connect-timeout=5 $opt -h 172.22.0.12 -uroot -penumR0ot -N -e 'select version()' 2>"$TMP/my.err")" \
+        && { MYOPT="$opt"; my_v="$out"; break; }
+done
+my_q()  { mysql --connect-timeout=5 $MYOPT -h 172.22.0.12 -uroot -penumR0ot -N -e "$1" 2>"$TMP/my.err"; }
 my_in() { docker exec examen-db mysql -uroot -penumR0ot -N -e "$1" 2>/dev/null; }
 
-my_v="$(my_q 'select version()')"
-if grep -q '^8\.0\.43' <<<"$my_v"; then ok "B1 mysql 172.22.0.12 : $my_v (root@'%' joignable depuis la VM)"
+if grep -q '^8\.0\.43' <<<"$my_v"; then
+    note=""; [ -n "$MYOPT" ] && note=", option client $MYOPT — posée dans ~/.my.cnf en session"
+    ok "B1 mysql 172.22.0.12 : $my_v (root@'%' joignable depuis la VM$note)"
 else
     my_i="$(my_in 'select version()')"
     if [ -n "$my_i" ]; then
-        ko "B1 mysql : serveur OK en interne ($my_i) mais client de la VM refusé → $(head -c 200 "$TMP/my.err") — réinitialiser la base : docker compose down -v && up -d (init.sql applique mysql_native_password)"
+        ko "B1 mysql : serveur OK en interne ($my_i) mais client de la VM refusé → $(head -c 200 "$TMP/my.err") — installer conf/my.cnf dans ~/.my.cnf (make_session.sh le fait)"
     else
         ko "B1 mysql injoignable même depuis le conteneur ($(docker compose ps --status running --services | tr '\n' ' '))"
     fi
