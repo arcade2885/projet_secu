@@ -89,12 +89,37 @@ curl -s -m 5 http://localhost:8080/equipe.html | grep -q 'Lefevre' \
 echo "== Partie B — carte réseau et constats (réseaux Docker) =="
 srv="$(curl -s -m 5 -I http://172.21.0.10/ | tr -d '\r' | grep -i '^server:' | head -1)"
 grep -q '2\.4\.69' <<<"$srv" && ok "B1 web 172.21.0.10 : $srv" || ko "B1 web 172.21.0.10 : version inattendue ($srv)"
-banner="$(timeout 3 bash -c 'exec 3<>/dev/tcp/172.21.0.11/22; head -c 120 <&3' 2>/dev/null)"
-grep -q 'OpenSSH_8\.9p1' <<<"$banner" && ok "B1 ssh 172.21.0.11 : bannière 8.9p1" || ko "B1 ssh : bannière inattendue ($banner)"
+# Bannière SSH lue en Python : `head -c` derrière une substitution de commande ne vide pas son
+# tampon avant d'être tué par timeout → sortie toujours vide (faux négatif, corrigé ici).
+banner="$(python3 - <<'PY' 2>/dev/null
+import socket
+try:
+    s = socket.create_connection(("172.21.0.11", 22), timeout=5)
+    print(s.recv(256).decode("utf-8", "ignore").splitlines()[0])
+except Exception as e:
+    print("ERR %s" % e)
+PY
+)"
+if grep -q 'OpenSSH_8\.9p1' <<<"$banner"; then ok "B1 ssh 172.21.0.11 : bannière $banner"
+elif [ "$banner" != "${banner#ERR}" ]; then ko "B1 ssh 172.21.0.11 : connexion impossible ($banner)"
+else ko "B1 ssh 172.21.0.11 : bannière '$banner' ≠ attendu OpenSSH_8.9p1 — mettre à jour le corrigé"; fi
 redis_v="$(redis-cli -h 172.21.0.13 INFO server 2>/dev/null | grep -o 'redis_version:[0-9.]*')"
 [ "$redis_v" = "redis_version:7.4.11" ] && ok "B1 redis 172.21.0.13 : $redis_v (répond SANS mot de passe)" || ko "B1 redis : version/accès inattendu ($redis_v)"
-my_v="$(mysql --connect-timeout 5 -h 172.22.0.12 -uroot -penumR0ot -N -e 'select version()' 2>/dev/null)"
-grep -q '^8\.0\.43' <<<"$my_v" && ok "B1 mysql 172.22.0.12 : $my_v" || ko "B1 mysql : version inattendue ($my_v)"
+# Client MySQL de la VM (MariaDB sur Kali) : la sortie d'erreur est conservée pour le diagnostic,
+# et un contrôle « depuis le conteneur » permet de séparer un problème client d'un problème serveur.
+my_q()  { mysql --connect-timeout=5 -h 172.22.0.12 -uroot -penumR0ot -N -e "$1" 2>"$TMP/my.err"; }
+my_in() { docker exec examen-db mysql -uroot -penumR0ot -N -e "$1" 2>/dev/null; }
+
+my_v="$(my_q 'select version()')"
+if grep -q '^8\.0\.43' <<<"$my_v"; then ok "B1 mysql 172.22.0.12 : $my_v (root@'%' joignable depuis la VM)"
+else
+    my_i="$(my_in 'select version()')"
+    if [ -n "$my_i" ]; then
+        ko "B1 mysql : serveur OK en interne ($my_i) mais client de la VM refusé → $(head -c 200 "$TMP/my.err") — réinitialiser la base : docker compose down -v && up -d (init.sql applique mysql_native_password)"
+    else
+        ko "B1 mysql injoignable même depuis le conteneur ($(docker compose ps --status running --services | tr '\n' ' '))"
+    fi
+fi
 smbclient //172.22.0.13/public -N -c 'ls' >/dev/null 2>&1 \
     && ok "B1 smb 172.22.0.13 : partage public listable en invité" || ko "B1 smb : partage public inaccessible"
 snmp_o="$(snmpwalk -t 2 -r 1 -v2c -c public 172.21.0.0 2>/dev/null; snmpwalk -t 2 -r 1 -v2c -c public 172.22.0.14 1.3.6.1.2.1.1.1.0 2>/dev/null)"
@@ -104,8 +129,16 @@ nopen="$(nmap -Pn -p 22,80,443,139,445,3306,6379 -oG - 172.21.0.14 2>/dev/null |
 smbclient //172.22.0.13/public -N -c 'get policy.txt '"$TMP"'/policy.txt' >/dev/null 2>&1
 grep -q 'adminservice' "$TMP/policy.txt" 2>/dev/null \
     && ok "B2 policy.txt (SMB public) mentionne le compte de sauvegarde adminservice" || ko "B2 policy.txt absent/sans mention d'adminservice"
-pw="$(mysql --connect-timeout 5 -h 172.22.0.12 -uroot -penumR0ot -N -e "select cfg_value from employees.system_config where cfg_key='backup_pw'" 2>/dev/null)"
-[ "$pw" = "BaK-2024-c0ld!" ] && ok "B2 secret en clair dans employees.system_config : $pw" || ko "B2 system_config : secret attendu 'BaK-2024-c0ld!' non trouvé ($pw)"
+pw="$(my_q "select cfg_value from employees.system_config where cfg_key='backup_pw'")"
+if [ "$pw" = "BaK-2024-c0ld!" ]; then ok "B2 secret en clair dans employees.system_config : $pw (accessible depuis la VM)"
+else
+    pw_in="$(my_in "select cfg_value from employees.system_config where cfg_key='backup_pw'")"
+    if [ -n "$pw_in" ]; then
+        ko "B2 secret présent côté serveur ($pw_in) mais illisible depuis la VM : même cause que B1 mysql (client refusé)"
+    else
+        ko "B2 employees.system_config introuvable côté serveur — init.sql appliqué ? voir docker compose logs db"
+    fi
+fi
 
 # ---------------------------------------------------------------- Partie C ----
 echo "== Partie C — PCAP : les preuves du corrigé sont-elles dans les captures ? =="
@@ -146,7 +179,7 @@ else
     legit="$(awk -F'\t' '$1 ~ /(^|,)203\.0\.113\.10(,|$)/ && $2 ~ /^300([,.]|$)/ {print; exit}' <<<"$c2")"
     [ -n "$legit" ] \
         && ok "C2 réponse DNS légitime observée avant l'attaque (203.0.113.10, TTL 300)" || ko "C2 réponse légitime (203.0.113.10/300) absente"
-    poisoned="$(awk -F'\t' '$1 ~ /(^|,)10\.9\.0\.2(,|$)/ && $2+0>300 && $3 ~ /attacker\.example/ {print $2" "$3; exit}' <<<"$c2")"
+    poisoned="$(awk -F'\t' '$1 ~ /(^|,)10\.9\.0\.2(,|$)/ && $2+0>300 && $3 ~ /attacker\.example/ {split($2,a,","); print a[1]" "$3; exit}' <<<"$c2")"
     [ -n "$poisoned" ] && ok "C2 réponse empoisonnée : A=10.9.0.2, TTL $poisoned" || ko "C2 réponse empoisonnée (10.9.0.2, TTL fort, NS attaquant) absente"
     syn="$(tshark -r "$P/capture-synflood.pcap" -Y 'tcp.flags.syn==1 && tcp.flags.ack==0 && tcp.dstport==80' -T fields -e ip.src -e eth.src 2>/dev/null)"
     n_syn="$(grep -c . <<<"$syn")"; n_src="$(cut -f1 <<<"$syn" | sort -u | grep -c .)"; n_mac="$(cut -f2 <<<"$syn" | sort -u | grep -c .)"
