@@ -1,8 +1,10 @@
 # =============================================================================
-# Examen « Sécurité des réseaux » — environnement complet, 100 % local.
-# Réutilise les cibles VALIDÉS des TP1/TP2 (mêmes fichiers, mêmes versions) et
-# l'image Juice Shop épinglée du TP4/TP5. Ne rien modifier sans re-tester :
-# le corrigé (solution/corrige.md) suppose ces adresses IP exactes.
+# Examen « Sécurité des réseaux » — environnement complet, 100 % local et
+# AUTONOME : les cibles VALIDÉES des TP1/TP2 sont embarquées dans ./cibles
+# (copies conformes) et l'image Juice Shop est épinglée du TP4/TP5. Un simple
+# `git clone` du dépôt suffit donc à faire tourner l'examen n'importe où.
+# Ne rien modifier sans re-tester : le corrigé (solution/corrige.md) suppose
+# ces adresses IP exactes.
 #
 # Lancer :  docker compose up -d      (puis vérifier : docker compose ps — tout Up)
 # Ne pas lancer en parallèle des labs TP1/TP2 (mêmes sous-réseaux).
@@ -19,8 +21,8 @@ services:
     ports:
       - "8080:80"
     volumes:
-      - ../../secu_tp/TP1-osint/cible/site:/usr/share/nginx/html:ro
-      - ../../secu_tp/TP1-osint/cible/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./cibles/site:/usr/share/nginx/html:ro
+      - ./cibles/nginx.conf:/etc/nginx/conf.d/default.conf:ro
     restart: unless-stopped
 
   # ---- Partie B : DMZ (172.21.0.0/24) ---------------------------------------
@@ -29,13 +31,13 @@ services:
     container_name: examen-web
     hostname: examen-web
     volumes:
-      - ../../secu_tp/TP2-reconnaissance-reseau/cibles/web:/usr/local/apache2/htdocs:ro
+      - ./cibles/web:/usr/local/apache2/htdocs:ro
     networks:
       acme_dmz:
         ipv4_address: 172.21.0.10
 
   ssh:
-    build: ../../secu_tp/TP2-reconnaissance-reseau/cibles/ssh
+    build: ./cibles/ssh
     image: tp2-acme-ssh:latest
     container_name: examen-ssh
     hostname: examen-ssh
@@ -63,7 +65,7 @@ services:
 
   # ---- Partie B : LAN (172.22.0.0/24) ---------------------------------------
   smb:
-    build: ../../secu_tp/TP2-reconnaissance-reseau/cibles/smb
+    build: ./cibles/smb
     image: tp2-acme-smb:20261020
     container_name: examen-smb
     hostname: examen-smb
@@ -73,8 +75,8 @@ services:
       - "SAMBA_VOLUME_CONFIG_public=[public]; path = /shares/public; read only = yes; guest ok = yes; browseable = yes"
       - "SAMBA_VOLUME_CONFIG_staff=[staff]; path = /shares/staff; valid users = jdoe; read only = no; browseable = yes; guest ok = no"
     volumes:
-      - ../../secu_tp/TP2-reconnaissance-reseau/cibles/smb/public:/shares/public
-      - ../../secu_tp/TP2-reconnaissance-reseau/cibles/smb/staff:/shares/staff
+      - ./cibles/smb/public:/shares/public
+      - ./cibles/smb/staff:/shares/staff
     networks:
       acme_lan:
         ipv4_address: 172.22.0.13
@@ -87,7 +89,7 @@ services:
       - MYSQL_ROOT_PASSWORD=enumR0ot
       - MYSQL_DATABASE=employees
     volumes:
-      - ../../secu_tp/TP2-reconnaissance-reseau/cibles/db:/docker-entrypoint-initdb.d:ro
+      - ./cibles/db:/docker-entrypoint-initdb.d:ro
     networks:
       acme_lan:
         ipv4_address: 172.22.0.12
@@ -97,7 +99,7 @@ services:
     container_name: examen-snmp
     hostname: examen-snmp
     volumes:
-      - ../../secu_tp/TP2-reconnaissance-reseau/cibles/snmp:/usr/local/snmpsim/data:ro
+      - ./cibles/snmp:/usr/local/snmpsim/data:ro
     networks:
       acme_lan:
         ipv4_address: 172.22.0.14

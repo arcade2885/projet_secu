@@ -5,7 +5,9 @@
 ## 1. Images Docker de la VM d'examen
 
 Pré-tirées **avant** le confinement réseau (l'examen se déroule sans Internet). Tags épinglés =
-mêmes versions que les TPs, donc zéro surprise pour l'étudiant et corrigés stables.
+mêmes versions que les TPs, donc zéro surprise pour l'étudiant et corrigés stables. Les fichiers
+de configuration des cibles TP1/TP2 sont embarqués dans `lab/cibles/` (copies conformes des
+dossiers validés en TP) : le dépôt cloné suffit à lui seul à faire tourner tout l'examen.
 
 | Image | Taille ≈ | Rôle dans l'examen | Origine |
 |---|---|---|---|
@@ -15,14 +17,14 @@ mêmes versions que les TPs, donc zéro surprise pour l'étudiant et corrigés s
 | `alpine:3.22` | ~ 8 Mo | Partie B — hôte « discret » `172.21.0.14` (nuance découverte) | TP2 |
 | `mysql:8.0.43` | ~ 600 Mo | Partie B — base RH `172.22.0.12` (+ secret system_config) | TP2 |
 | `tandrup/snmpsim:v0.4` | ~ 150 Mo | Partie B — faux routeur SNMP `172.22.0.14` (UDP/161) | TP2 |
-| `tp2-acme-ssh:latest` *(build)* | ~ 200 Mo | Partie B — OpenSSH DMZ `172.21.0.11` | build `secu_tp/TP2-reconnaissance-reseau/cibles/ssh` |
-| `tp2-acme-smb:20261020` *(build)* | ~ 300 Mo | Partie B — Samba `172.22.0.13` (public invité + staff) | build `…/cibles/smb` |
+| `tp2-acme-ssh:latest` *(build)* | ~ 200 Mo | Partie B — OpenSSH DMZ `172.21.0.11` | build `lab/cibles/ssh` |
+| `tp2-acme-smb:20261020` *(build)* | ~ 300 Mo | Partie B — Samba `172.22.0.13` (public invité + staff) | build `lab/cibles/smb` |
 | `bkimminich/juice-shop:v20.3.0` | ~ 950 Mo | Partie D — site e-commerce à auditer (port 3000) | TP4/TP5 |
 
 Total ≈ **2,4 Go**. Préparation prof :
 
 ```bash
-cd project_examen/lab && docker compose build --pull && docker compose pull   # avant le blocage réseau
+cd lab && docker compose build --pull && docker compose pull   # avant le blocage réseau (ou prep-vm.sh)
 python3 make_pcaps.py                        # génère lab/captures/*.pcap (scapy nécessaire une fois)
 searchsploit -u                              # base exploit-db hors ligne (partie B, optionnelle)
 export EXAM_CTF_KEY="$(openssl rand -hex 16)"   # clé CTF de la session → partie D (voir README)

@@ -29,7 +29,8 @@ project_examen/
 ├── 02-sujet.md                ← le sujet distribué aux étudiants (autonome, prêt à imprimer)
 ├── 03-bareme.md               ← barème, grille, mapping séances ↔ objectifs ↔ missions
 ├── lab/
-│   ├── docker-compose.yml     ← environnement d'examen complet (réutilise les cibles validées des TPs)
+│   ├── docker-compose.yml     ← environnement d'examen complet et autonome (cibles TP embarquées)
+│   ├── cibles/                ← copies conformes des cibles validées en TP1/TP2 (site, web, ssh, smb, db, snmp)
 │   ├── prep-vm.sh             ← prépare la VM Kali UNE fois avant le snapshot « examen-base »
 │   ├── make_pcaps.py          ← génère les 3 PCAP de la partie C (à lancer une fois par le prof)
 │   └── juice_ctf_codes.py     ← calcule les codes CTF de la session pour la copie prof (partie D)
@@ -44,10 +45,11 @@ PCAP + exploit-db), puis snapshot « examen-base » — cf. §2 de `01-environne
 à chaque session :
 
 ```bash
-# 1. Générer les captures une fois pour toutes (nécessite scapy : sudo apt install python3-scapy)
-cd project_examen/lab && python3 make_pcaps.py        # → lab/captures/*.pcap
+# 1. Générer les captures une fois pour toutes (scapy est posé par prep-vm.sh)
+cd lab                                        # racine du dépôt cloné, ex. ~/projet_secu/lab
+python3 make_pcaps.py                         # → lab/captures/*.pcap
 
-# 2. Lancer toutes les cibles (réutilise les fichiers validés des TP1/TP2 + Juice Shop épinglé)
+# 2. Lancer toutes les cibles (cibles TP embarquées dans lab/cibles + Juice Shop épinglé)
 export EXAM_CTF_KEY="$(openssl rand -hex 16)"         # clé CTF de la SESSION (anti-recyclage, partie D)
 docker compose up -d          # premier lancement : ~2 Go d'images à tirer — À FAIRE AVANT le confinement réseau
 python3 juice_ctf_codes.py    # codes attendus des défis → recopier dans la copie prof

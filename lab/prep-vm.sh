@@ -2,19 +2,19 @@
 # Préparation de la VM d'examen — Kali standard, à lancer UNE FOIS par le prof,
 # avec Internet, AVANT de prendre le snapshot « examen-base ».
 #
-# Prérequis : le dépôt complet `sécu` doit être dans la VM — le plus simple est un
-# `git clone` direct dans Kali, fait MAINTENANT (la VM a encore Internet à ce stade ;
-# le pare-feu examen n'existe pas encore). Exemple :
-#   git clone <url-du-dépôt> ~/projet   # doit contenir project_examen/ ET secu_tp/ (le compose
-#   du labo référence les cibles en ../../secu_tp/, relatif au dépôt — le nom de la racine importe peu)
-# (le compose du labo référence les cibles validées en ../../secu_tp/...)
+# Le dépôt est autonome (les cibles TP sont embarquées dans lab/cibles) :
+#   git clone <url-du-dépôt> ~/projet_secu && cd ~/projet_secu/lab && bash prep-vm.sh
 #
 # Après ce script : vérifier les 4 parties, PUIS faire le snapshot (VirtualBox :
 # Machine → Prendre un instantané). Chaque session d'examen repart de ce snapshot.
 set -euo pipefail
 
-REPO="$(cd "$(dirname "$0")/../.." && pwd)"   # racine du dossier `sécu` copié dans la VM
-LAB="$REPO/project_examen/lab"
+LAB="$(cd "$(dirname "$0")" && pwd)"   # le dossier contenant ce script (lab/)
+
+if [ ! -f "$LAB/docker-compose.yml" ] || [ ! -d "$LAB/cibles" ]; then
+    echo "ERREUR : prep-vm.sh doit rester dans le dossier lab/ du dépôt (docker-compose.yml et cibles/ attendus à côté)." >&2
+    exit 1
+fi
 
 echo "=== 1/5 Paquets (Kali les a presque tous déjà ; apt saute les présents) ==="
 sudo apt update
