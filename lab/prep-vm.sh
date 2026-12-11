@@ -39,7 +39,10 @@ sudo usermod -aG docker "$USER"
 echo "-> Relance la session (ou newgrp docker) avant de continuer si c'est la 1re fois."
 
 echo "=== 3/5 Images de l'examen (~2,4 Go, à tirer maintenant qu'Internet existe) ==="
-( cd "$LAB" && docker compose build --pull && docker compose pull )
+# Le compose exige EXAM_CTF_KEY (garde-fou pour le jour de l'examen). Pour un simple pull/build,
+# une valeur factice suffit : les variables d'environnement ne sont PAS embarquées dans les
+# images — la vraie clé de session se définit au moment du `docker compose up` (voir §sessions).
+( cd "$LAB" && EXAM_CTF_KEY="prep-pull-only" docker compose build --pull && EXAM_CTF_KEY="prep-pull-only" docker compose pull )
 
 echo "=== 4/5 Captures de la partie C (seed par défaut ; re-générer par session) ==="
 python3 "$LAB/make_pcaps.py"

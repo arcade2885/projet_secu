@@ -24,7 +24,9 @@ dossiers validés en TP) : le dépôt cloné suffit à lui seul à faire tourner
 Total ≈ **2,4 Go**. Préparation prof :
 
 ```bash
-cd lab && docker compose build --pull && docker compose pull   # avant le blocage réseau (ou prep-vm.sh)
+# Clé factice : nécessaire juste pour l'interpolation du compose, jamais embarquée dans les images.
+cd lab && EXAM_CTF_KEY="prep-pull-only" docker compose build --pull && \
+    EXAM_CTF_KEY="prep-pull-only" docker compose pull   # avant le blocage réseau (ou prep-vm.sh)
 python3 make_pcaps.py                        # génère lab/captures/*.pcap (scapy nécessaire une fois)
 searchsploit -u                              # base exploit-db hors ligne (partie B, optionnelle)
 export EXAM_CTF_KEY="$(openssl rand -hex 16)"   # clé CTF de la session → partie D (voir README)
