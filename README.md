@@ -34,6 +34,7 @@ project_examen/
 │   ├── prep-vm.sh             ← prépare la VM Kali UNE fois avant le snapshot « examen-base »
 │   ├── make_session.sh        ← prépare UNE session : clé+seed+PCAP+up+audit+fiche prof (le réflexe du jour J)
 │   ├── check-examen.sh        ← vérifie l'environnement complet (conteneurs, cibles, CTF, PCAP) → exit 0 = prêt
+│   ├── check-corrige.sh       ← rejoue les questions A→D et vérifie que le corrigé est conforme au vivant
 │   ├── make_pcaps.py          ← génère les 3 PCAP de la partie C (à lancer une fois par le prof)
 │   └── juice_ctf_codes.py     ← calcule les codes CTF de la session pour la copie prof (partie D)
 └── solution/
@@ -69,6 +70,29 @@ bash check-examen.sh          # audit complet automatisé (conteneurs, cibles, C
 curl -m 5 https://example.com && echo "FUITRE — corriger le pare-feu" || echo "OK hors-ligne"
 ```
 
+### Vérifier que les réponses attendues sont justes (`check-corrige.sh`)
+
+`check-examen.sh` prouve que l'environnement **tourne** ; `check-corrige.sh` va plus loin : il rejoue
+les questions A→D et vérifie que chaque réponse du corrigé est bien **découvrable** dans l'instance
+vivante (jetons OSINT, versions des bannières, secret MySQL en clair, preuves des trois PCAP, SQLi
+admin de Juice Shop).
+
+```bash
+cd lab && bash check-corrige.sh --seed 30483    # seed = celui de la fiche session en cours
+```
+
+À lancer systématiquement après une retouche manuelle des cibles (variante du site ACME : dates du
+salon, nom du comptable, jetons `ACME{...}`) — il dit immédiatement si une réponse attendue a disparu.
+Avec `--seed N`, la comparaison des PCAP devient stricte : les identifiants volés dans les captures
+doivent être ceux que le générateur produit pour ce seed (détecte un `captures/` non régénéré).
+Sortie : « CORRIGÉ CONFORME » et code 0, sinon liste des divergences `[!!]`.
+
+Le test de la partie D est **non destructif** par défaut : il confirme le point d'injection SQL du
+login sans authentifier l'admin, car un vrai login marquerait le défi « Login Admin » comme résolu sur
+l'instance (les étudiants ne verraient alors plus la notification avec leur code CTF). À faire une
+seule fois si on veut la preuve complète : `bash check-corrige.sh --d1-live`, puis reconstruire Juice
+Shop (`docker compose down && up -d` avec la même clé) avant de distribuer le sujet.
+
 ## Checklist avant le blanc (semaine de révision)
 
 - [ ] `bash lab/prep-vm.sh` sur une Kali neuve → snapshot « examen-base » → les 4 parties sont faisables sans Internet (VM sans adaptateur sortant)
@@ -76,6 +100,7 @@ curl -m 5 https://example.com && echo "FUITRE — corriger le pare-feu" || echo 
 - [ ] Vérifier que chaque question a une réponse **vérifiable en 30 s** dans le corrigé
 - [ ] Tester le blocage pare-feu (commande ci-dessus) + vérifier `searchsploit` hors ligne
 - [ ] Générer une **variante** (voir `solution/corrige.md`) pour que deux groupes ne planchent pas sur des données identiques
+- [ ] Après la variante : `bash lab/check-corrige.sh --seed N` → « CORRIGÉ CONFORME » (les réponses attendues existent toujours dans l'environnement)
 - [ ] `git clone` du dépôt dans la VM Kali **avant** le confinement réseau (§4 de `01-environnement.md`)
 
 ## Préparation de l'entretien (10-15 min)
