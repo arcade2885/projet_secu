@@ -55,12 +55,21 @@ Redis : port non inclus dans les 1000 ports par défaut de nmap. `.14` LAN : son
 **B2 — constats attendus :**
 - *Sans identifiant* : Redis `172.21.0.13:6379` répond `INFO` **sans mot de passe** (`redis-cli -h … INFO`) ;
   ou SMB `public` accessible en invité (`smbclient //…/public -N`). Condition : accès réseau seul.
-- *Secret découvert* : `policy.txt` (SMB public) mentionne la sauvegarde → table `system_config` de
-  MySQL contient un mot de passe de backup **en clair** (`mysql … -e "select * from employees.system_config"`).
-  - Commande qui passe dans la VM : `mysql -h 172.22.0.12 -uroot -penumR0ot -N -e "select * from employees.system_config"`.
-    Elle exige le réglage `~/.my.cnf` (`ssl-verify-server-cert=0`, reposé par `make_session.sh`) : MySQL 8.0
-    présente un certificat auto-signé et le client de Kali le refuse sinon (`ERROR 2026`). Un groupe bloqué là
-    n'a pas échoué sur la question — débloquer avec le flag, ne pas donner la réponse.
+- *Secret découvert* (chaîne à deux maillons, entièrement découvrable) : `policy.txt` (SMB public) annonce des
+  sauvegardes nocturnes sous `adminservice`, et `it-migration-note.txt` (même partage, laissée « par erreur »)
+  donne le **compte applicatif RH** en clair → ce compte permet de lire la table `system_config`, qui contient
+  le mot de passe de backup **en clair**.
+  - Commandes qui passent dans la VM :
+    `smbclient //172.22.0.13/public -N -c 'ls'` puis `… -c 'get it-migration-note.txt'` ;
+    `mysql -h 172.22.0.12 -uhrapp -pHrApp-2024-Read7 -e "select * from employees.system_config"`.
+  - Le compte est **lecture seule** (`GRANT SELECT`) : la preuve est non destructive, et c'est un point de
+    correction — un groupe qui écrit dans la base sort du périmètre « audit ».
+  - `~/.my.cnf` reste nécessaire quelle que soit l'identité utilisée (`ssl-verify-server-cert=0`, reposé par
+    `make_session.sh`) : MySQL 8.0 présente un certificat auto-signé et le client de Kali le refuse sinon
+    (`ERROR 2026`). Un groupe bloqué là n'a pas échoué sur la question — lever la main, débloquer, ne pas
+    donner la réponse.
+  - Bonus de lecture : `init.sql` (côté prof) montre que `root`/`enumR0ot` existe aussi ; ce compte n'est **pas**
+    découvrable dans le labo et n'est pas attendu — l'accepter s'il est obtenu autrement, mais ne pas le suggérer.
 
 Pour chaque constat, points clés du barème : condition d'accès exacte ; risque réel (écriture Redis /
 rebond backup) ; **« ce que la preuve ne démontre pas »** — ex. : lire `INFO` ≠ écrire une clé ; voir le

@@ -28,6 +28,7 @@ project_examen/
 ├── 01-environnement.md        ← IMAGES VM + PROGRAMMES + PARE-FEU (la partie exigée en tête de rendu)
 ├── 02-sujet.md                ← le sujet distribué aux étudiants (autonome, prêt à imprimer)
 ├── 03-bareme.md               ← barème, grille, mapping séances ↔ objectifs ↔ missions
+├── 04-aide-memoire-commandes.md ← commandes à connaître (remis pendant l'examen ; aucune valeur du labo)
 ├── lab/
 │   ├── docker-compose.yml     ← environnement d'examen complet et autonome (cibles TP embarquées)
 │   ├── cibles/                ← copies conformes des cibles validées en TP1/TP2 (site, web, ssh, smb, db, snmp)
@@ -52,10 +53,14 @@ images + PCAP + exploit-db), vérifier les 4 parties, puis snapshot « examen-ba
 cd lab && bash make_session.sh      # clé CTF fraîche + seed aléatoire + PCAP + up -d
                                     # + attente MySQL/Samba + audit check-examen.sh + fiche prof
 cd lab && bash make_session.sh --locked   # idem + exige l'étanchéité (VM sans sortie Internet)
+cd lab && bash make_session.sh --home /home/etudiant   # place les dossiers du sujet chez un compte étudiant
 ```
 
 `--locked` est le réflexe du jour J : la fiche n'est pas produite si la VM sort encore sur Internet
 (sondes DNS et IP directe) — coupez l'adaptateur dans VirtualBox et relancez avec les mêmes paramètres.
+`check-examen.sh` vérifie aussi désormais les **chaînes pédagogiques** (pas seulement « ça tourne ») : note
+IT du partage public + compte `hrapp` admis, refus du partage `staff`, présence des 3 captures dans le dossier
+des étudiants.
 
 Détail de ce que fait `make_session.sh` (utile à connaître pour l'entretien) :
 
@@ -63,6 +68,8 @@ Détail de ce que fait `make_session.sh` (utile à connaître pour l'entretien) 
 # 1. Captures régénérées avec le seed de la session   → python3 make_pcaps.py --seed N --print-answers
 cd lab                                        # racine du dépôt cloné, ex. ~/projet_secu/lab
 python3 make_pcaps.py                         # → lab/captures/*.pcap
+                                              # + les 3 PCAP sont copiés dans ~/examen/captures/,
+                                              #   et ~/examen-rendu/ est créé (chemins cités par le sujet)
 
 # 2. Lancer toutes les cibles (cibles TP embarquées dans lab/cibles + Juice Shop épinglé)
 export EXAM_CTF_KEY="$(openssl rand -hex 16)"         # clé CTF de la SESSION (anti-recyclage, partie D)
@@ -91,6 +98,17 @@ Il ne touche **pas** aux réponses de la partie C (seed) ni aux codes CTF de la 
 deux axes d'anti-recyclage indépendants. `check-corrige.sh` vérifie le profil A2 par **rôle** (comptable /
 jour de paiement / salon / CEO), donc il reste vert quelle que soit la variante, et affiche les valeurs de
 la session en cours.
+
+### Le second constat de B2 ne demande aucun identifiant à distribuer
+
+La chaîne est entièrement découvrable dans le labo : partage SMB **public** (invité) → note IT laissée « par
+erreur » (`cibles/smb/public/it-migration-note.txt`) → compte applicatif RH `hrapp`, **lecture seule**, créé
+par `cibles/db/init.sql` → table `system_config` et son mot de passe de sauvegarde en clair.
+
+> ⚠️ `init.sql` ne s'applique qu'à la **création** du volume MySQL. Après modification de ce fichier :
+> `docker compose down -v && docker compose up -d` (mêmes paramètres). `check-examen.sh` et
+> `check-corrige.sh` rejouent la chaîne complète et **lisent les droits** du compte (SELECT seul attendu —
+> la vérification est elle-même non destructive).
 
 ### Vérifier que les réponses attendues sont justes (`check-corrige.sh`)
 

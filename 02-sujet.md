@@ -2,7 +2,9 @@
 
 **Durée : 2 h · Individuel · Sans aucun accès Internet** (le pare-feu est vérifié : `curl https://example.com` doit échouer)
 **Périmètre autorisé :** les réseaux du labo `172.21.0.0/24`, `172.22.0.0/24`, `127.0.0.1:8080` et `127.0.0.1:3000`.
-Tout le reste est interdit et bloqué. Documents : ⬜ *(à préciser par le prof)*.
+Tout le reste est interdit et bloqué. **Documents autorisés :** l'aide-mémoire « commandes à connaître » remis
+en début de séance (syntaxe seule — aucune réponse du labo dedans). Aucun autre document, aucun cours, aucun
+téléphone.
 
 **Rendu :** dans ton dossier `~/examen-rendu/` — la **feuille de réponses** (ce fichier complété) + les
 **captures d'écran** nommées comme indiqué (`A1.png`, `B2-constat1.png`, …). Le dossier est copié sur le
@@ -46,7 +48,8 @@ qui convaincre · au nom de qui écrire (avec l'adresse e-mail **déduite**, pas
 ## Partie B — Surface d'attaque du réseau interne (/4)
 
 Les deux segments internes sont `172.21.0.0/24` (DMZ) et `172.22.0.0/24` (LAN). Les `.1` sont des
-interfaces de la VM, pas des serveurs.
+interfaces de la VM, pas des serveurs. **Aucun identifiant n'est fourni** : ce qu'il faut pour lire un
+service fait partie de ce que tu dois trouver (tout est accessible en lecture dans le périmètre).
 
 **B1 (/1)** — Carte complète des **sept cibles** : IP · ports/protocoles · service/version ou
 « non identifié ». Puis répond en 2-3 lignes : pourquoi Redis (`172.21.0.13`) n'apparaît-il pas dans
@@ -79,7 +82,9 @@ vers le port 80) + parade **au niveau du serveur**. Quel pilier de la triade CIA
 
 ## Partie D — Audit du site e-commerce (/4)
 
-`http://localhost:3000` (Juice Shop, même application qu'aux TPs 4 et 5). Burp est installé.
+`http://localhost:3000` (Juice Shop, même application qu'aux TPs 4 et 5). Burp est installé — attention :
+son écoute par défaut (`127.0.0.1:8080`) est **déjà occupée par le site ACME**, ajoute un listener sur
+`127.0.0.1:8090` et pointe le navigateur dessus (cf. aide-mémoire). Ce réglage n'est pas noté.
 Pour chaque défi : **le code affiché à l'écran quand le défi est résolu** en preuve +
 **une phrase mécanisme + une phrase défense**.
 

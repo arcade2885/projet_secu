@@ -71,6 +71,18 @@ chain` et une base RH illisible depuis la VM. La ligne `ssl-verify-server-cert=0
 vérification pour ce réseau Docker isolé — en production on signerait le certificat par une CA interne
 au lieu d'éteindre la vérification (bon point à défendre à l'entretien).
 
+Deux pièges de ports à connaître, signalés dans `04-aide-memoire-commandes.md` : **Burp Suite écoute par
+défaut sur `127.0.0.1:8080`, le port déjà pris par le site ACME** (l'étudiant doit déplacer son listener,
+p. ex. `8090`) ; et le port de Juice Shop est `3000`. Le site ACME occupe `8080` parce que c'est le port
+historique des TPs — le changer casserait les notes de cours des étudiants.
+
+`04-aide-memoire-commandes.md` est l'aide-mémoire « commandes à connaître » : **remis en début de séance**
+(mention fait à la ligne « Documents » du sujet). Il ne donne que la syntaxe et la méthode — aucune valeur du
+labo (ni IP de cible, ni identifiant, ni nom de fichier à télécharger, ni jeton) et aucune conclusion toute
+faite : les questions du sujet restent donc à traiter par l'étudiant. Ce choix impose une règle d'écriture :
+**rien de ce qui est découvert dans le labo ne peut être nommé dans le document** (ni `siege.jpg`, ni `/files/`,
+ni « deux MAC différentes ») — à respecter si le document est complété plus tard.
+
 ## 3. Pare-feu de l'examen — sites autorisés
 
 **Liste des sites autorisés à traverser le pare-feu : AUCUN.** L'examen est confiné à 100 % :
@@ -134,3 +146,54 @@ de préférence :
 
 Dans les trois cas le contrôle d'étanchéité reste valable : `curl -m 5 https://example.com` doit
 échouer — un serveur git local n'est pas un site Internet.
+
+## 5. Espace de travail des étudiants et chaîne de la partie B
+
+**Deux dossiers, créés par `make_session.sh`**, parce que le sujet y renvoie les étudiants (captures à
+analyser, rendu à déposer) :
+
+| Dossier | Contenu | Vérifié par |
+|---|---|---|
+| `~/examen/captures/` | les **3 PCAP de la session** (recopiés depuis `lab/captures/`, anciens fichiers supprimés) | `check-examen.sh` §7 (exige 3 fichiers) |
+| `~/examen-rendu/` | vide — l'étudiant y écrit sa feuille + ses captures, le prof le collecte en fin de séance | `check-examen.sh` §7 |
+
+**Le second constat de B2 est entièrement découvrable** (aucun identifiant à distribuer) :
+`cibles/smb/public/it-migration-note.txt` — note de migration « laissée ici par erreur » sur le partage
+accessible en invité — donne le compte applicatif RH `hrapp`, **lecture seule** (`GRANT SELECT`), qui permet
+de lire `employees.system_config` et son mot de passe de sauvegarde en clair. Le compte est créé dans
+`cibles/db/init.sql` ; les deux fichiers forment une seule source (le mot de passe doit y être identique —
+`check-corrige.sh` le vérifie en refaisant la chaîne complète, partage → base).
+
+> ⚠️ `init.sql` n'est appliqué que **à la création du volume** MySQL. Si la base tourne depuis avant cet
+> ajout : `docker compose down -v && docker compose up -d` (mêmes paramètres) — sinon le compte est refusé
+> et `check-examen.sh`/`check-corrige.sh` le signalent explicitement.
+
+Le partage `staff` reste **protégé** (`guest ok = no`) : la note est volontairement sur le partage *public*,
+et `check-examen.sh` échoue si `staff` devient lisible sans identifiant (sinon deux chemins mènent au secret).
+
+## 6. Ce que les étudiants ne doivent pas lire (à traiter avant le test blanc)
+
+Le labo tourne sous le compte qui a `sudo`, donc un étudiant qui y a accès peut lire des fichiers qui
+**portent les réponses** : `lab/cibles/db/init.sql` (`backup_pw`, mot de passe root), `lab/make_pcaps.py`
+(réponses des trois PCAP), et les fiches de session si elles traînent dans `lab/`.
+
+Ce n'est pas bloquant pour le test blanc (les réponses sont recopiées à la main, pas lues), mais à resserrer :
+
+1. **le plus simple** — créer un compte étudiant sans `sudo` et le faire utiliser pendant l'examen :
+   ```bash
+   sudo useradd -m etudiant && sudo passwd etudiant
+   # nmap a besoin de droits bruts pour -sn / -sS : on autorise CE binaire seul, pas sudo en général
+   echo 'etudiant ALL=(root) NOPASSWD: /usr/bin/nmap' | sudo tee /etc/sudoers.d/examen-nmap
+   ```
+   Le labo reste démarré par le compte prof (les conteneurs vivent hors de la session), l'étudiant n'a
+   besoin d'aucun droit sur `~/projet_secu` ; il travaille dans son propre `/home/etudiant/examen-rendu`.
+   **Préparer ses dossiers pour ce compte** : `bash make_session.sh --home /home/etudiant` (le script
+   copie les 3 captures et crée le dossier de rendu chez l'étudiant, avec les bonnes permissions — un
+   mot de passe sudo peut être demandé une fois).
+   L'aide-mémoire écrit `sudo nmap …` : ça fonctionne avec cette ligne sudoers, et l'étudiant ne peut ni
+   toucher iptables ni lire les fichiers du prof. Attention : sans `sudo`, le confinement réseau devient
+   **entièrement** dépendant de l'absence d'adaptateur Internet (§3, point 1) — ce qui est justement la
+   barrière retenue. À tester une fois avant le jour J (`sudo nmap -sn 172.21.0.0/24` comme `etudiant`).
+2. à défaut, déplacer les fichiers sensibles hors du dépôt avant l'accueil (`fiche-*.txt` sont déjà en
+   `chmod 600`, mais `init.sql` et `make_pcaps.py` sont lisibles par tous).
+

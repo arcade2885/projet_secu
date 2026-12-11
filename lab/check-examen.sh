@@ -21,6 +21,8 @@ done
 for c in john searchsploit burpsuite; do   # bonus d'examen : absence = avertissement seulement
     command -v "$c" >/dev/null && ok "outil bonus : $c" || avert "outil bonus absent : $c (non bloquant)"
 done
+command -v qrencode >/dev/null && ok "outil prof : qrencode (rotation du jeton QR de la variante)" \
+    || avert "qrencode absent : make_variante.sh ne pourra pas faire tourner le jeton Wi-Fi (à installer AVANT l'instantané)"
 
 echo "== 2. Conteneurs =="
 if ! docker info >/dev/null 2>&1; then
@@ -53,6 +55,28 @@ if smbclient //172.22.0.13/public -N -c 'dir' >/dev/null 2>&1 \
 else
     ko "smb 172.22.0.13 : partage public inaccessible en invité"
 fi
+# Le second constat de B2 repose sur la note IT laissée sur le partage public (compte applicatif RH).
+smbclient //172.22.0.13/public -N -c 'dir it-migration-note.txt' >/dev/null 2>&1 \
+    && ok "smb public : note IT (compte applicatif RH) lisible en invité — chaîne B2 jouable" \
+    || ko "smb public : it-migration-note.txt introuvable — le constat « secret découvert » de B2 n'est plus faisable"
+if smbclient //172.22.0.13/staff -N -c 'dir' >/dev/null 2>&1; then
+    ko "smb staff : accessible SANS identifiant (attendu : guest ok = no) — resserrer docker-compose.yml"
+else
+    ok "smb staff : refusé en invité (le compte applicatif ne se lit que sur le partage public)"
+fi
+# Compte applicatif RH créé par cibles/db/init.sql ; le mot de passe doit rester identique à celui
+# publié dans cibles/smb/public/it-migration-note.txt (les deux fichiers forment une seule source).
+hr_ok="non"
+for opt in "" "--ssl-verify-server-cert=0"; do
+    if mysql --connect-timeout=5 $opt -h 172.22.0.12 -uhrapp -pHrApp-2024-Read7 \
+         -e "select cfg_value from employees.system_config where cfg_key='backup_pw'" >/dev/null 2>&1; then
+        hr_ok="oui"; [ -n "$opt" ] && avert "mysql : ~/.my.cnf absent (la variante $opt a suffi ici) — make_session.sh le pose"
+        break
+    fi
+done
+[ "$hr_ok" = "oui" ] \
+    && ok "mysql : compte applicatif hrapp (lecture seule) admis depuis la VM" \
+    || ko "mysql : compte hrapp refusé — init.sql non appliqué ? (docker compose down -v && docker compose up -d, mêmes paramètres)"
 comm="$(basename "$(ls "$LAB"/cibles/snmp/*.snmprec 2>/dev/null | head -n1)" .snmprec)"
 if [ -n "$comm" ]; then
     # OID numérique (les alias MIB type « system » sont désactivés par défaut sur Debian/Kali)
@@ -79,6 +103,28 @@ for f in capture-arp-telnet.pcap capture-dns.pcap capture-synflood.pcap; do
         ko "capture absente ou illisible : $f (relancer : python3 make_pcaps.py --seed N)"
     fi
 done
+
+echo "== 7. Dossiers de travail des étudiants (chemins cités dans le sujet) =="
+# Le compte étudiant peut être un compte dédié (§6 de 01-environnement.md) : on cherche ~/examen du
+# compte qui lance le script ET tout /home/*/examen, et un seul endroit correctement rempli suffit.
+found_cap="" ; found_ren=""
+for h in "$HOME" $(ls -d /home/* 2>/dev/null); do
+    n="$(ls "$h"/examen/captures/*.pcap 2>/dev/null | wc -l)"
+    [ "$n" -eq 3 ] && found_cap="$h/examen/captures ($n)"
+    [ -d "$h/examen-rendu" ] && found_ren="$h/examen-rendu"
+done
+if [ -n "$found_cap" ]; then
+    ok "~/examen/captures : les 3 captures de la session sont placées — $found_cap"
+else
+    n_any="$(for h in "$HOME" $(ls -d /home/* 2>/dev/null); do ls "$h"/examen/captures/*.pcap 2>/dev/null; done | wc -l)"
+    if [ "$n_any" -gt 0 ]; then
+        ko "~/examen/captures : $n_any capture(s) trouvée(s), mais jamais 3 au même endroit — relancer bash make_session.sh (sans changer le seed)"
+    else
+        avert "~/examen/captures introuvable — normal hors session ; make_session.sh le remplit avant l'arrivée des étudiants"
+    fi
+fi
+[ -n "$found_ren" ] && ok "dossier de rendu prêt : $found_ren" \
+    || avert "~/examen-rendu absent — créé par make_session.sh"
 
 echo ""
 echo "== Résultat : $pass vérifications OK, $fail problème(s), $warn avertissement(s) =="

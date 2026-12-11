@@ -1,0 +1,12 @@
+IT migration note - HR reporting service (left here by mistake)
+---------------------------------------------------------------
+* The HR reporting job no longer connects to the MySQL server as root. It uses a
+  dedicated service account on the LAN database host (port 3306):
+
+      user: hrapp
+      pass: HrApp-2024-Read7
+
+  The account only has SELECT rights on the 'employees' database.
+* TODO before the next audit: rotate this password and move this file off the public
+  share - it should never have been published here.
+* The staff share now requires a named account; ask the NOC for access.

@@ -140,12 +140,38 @@ nopen="$(nmap -Pn -p 22,80,443,139,445,3306,6379 -oG - 172.21.0.14 2>/dev/null |
 smbclient //172.22.0.13/public -N -c 'get policy.txt '"$TMP"'/policy.txt' >/dev/null 2>&1
 grep -q 'adminservice' "$TMP/policy.txt" 2>/dev/null \
     && ok "B2 policy.txt (SMB public) mentionne le compte de sauvegarde adminservice" || ko "B2 policy.txt absent/sans mention d'adminservice"
-pw="$(my_q "select cfg_value from employees.system_config where cfg_key='backup_pw'")"
-if [ "$pw" = "BaK-2024-c0ld!" ]; then ok "B2 secret en clair dans employees.system_config : $pw (accessible depuis la VM)"
+# Chaîne complète du second constat, telle que l'étudiant doit la refaire :
+# note laissée sur le partage public → compte applicatif RH → secret de backup en clair.
+smbclient //172.22.0.13/public -N -c 'get it-migration-note.txt '"$TMP"'/note.txt' >/dev/null 2>&1
+db_u="$(sed -n 's/^[[:space:]]*user:[[:space:]]*\([A-Za-z0-9_.-]*\).*/\1/p' "$TMP/note.txt" 2>/dev/null | head -1)"
+db_p="$(sed -n 's/^[[:space:]]*pass:[[:space:]]*\([^[:space:]]*\).*/\1/p' "$TMP/note.txt" 2>/dev/null | head -1)"
+if [ -z "$db_u" ] || [ -z "$db_p" ]; then
+    ko "B2 it-migration-note.txt absente du partage public (ou sans compte lisible) — la chaîne SMB → MySQL est cassée"
 else
+    ok "B2 note publique découvrable : elle donne le compte applicatif $db_u (mot de passe lu dans le fichier)"
+    pw="$(mysql --connect-timeout=5 $MYOPT -h 172.22.0.12 -u"$db_u" -p"$db_p" -N \
+           -e "select cfg_value from employees.system_config where cfg_key='backup_pw'" 2>"$TMP/my.err")"
+    if [ "$pw" = "BaK-2024-c0ld!" ]; then
+        ok "B2 secret en clair lu avec le compte découvert : $pw (chaîne SMB → MySQL fonctionnelle)"
+    else
+        ko "B2 compte $db_u accepté nulle part ou sans droit de lecture → $(head -c 160 "$TMP/my.err") — init.sql appliqué ? (docker compose down -v && docker compose up -d)"
+    fi
+    # « lecture seule » doit être vrai, et se vérifier SANS écrire : on lit les droits du compte.
+    grants="$(mysql --connect-timeout=5 $MYOPT -h 172.22.0.12 -u"$db_u" -p"$db_p" -N \
+                -e "show grants for current_user()" 2>/dev/null | tr '\n' ' ')"
+    if grep -qiE 'ALL PRIVILEGES|INSERT|UPDATE|DELETE' <<<"$grants"; then
+        ko "B2 le compte $db_u n'est pas lecture seule → grants : $grants"
+    elif grep -qi 'SELECT' <<<"$grants"; then
+        ok "B2 le compte $db_u est bien en lecture seule (droits lus, aucune écriture tentée)"
+    else
+        ko "B2 droits de $db_u illisibles ou inattendus → '$grants'"
+    fi
+fi
+# Diagnostic serveur séparé (root) : permet de distinguer « secret absent » de « compte étudiant refusé ».
+if [ -z "${pw:-}" ]; then
     pw_in="$(my_in "select cfg_value from employees.system_config where cfg_key='backup_pw'")"
     if [ -n "$pw_in" ]; then
-        ko "B2 secret présent côté serveur ($pw_in) mais illisible depuis la VM : même cause que B1 mysql (client refusé)"
+        ko "B2 secret présent côté serveur ($pw_in) mais illisible avec le compte étudiant — voir le message ci-dessus"
     else
         ko "B2 employees.system_config introuvable côté serveur — init.sql appliqué ? voir docker compose logs db"
     fi

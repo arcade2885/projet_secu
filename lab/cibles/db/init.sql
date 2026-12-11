@@ -70,3 +70,13 @@ INSERT INTO system_config (cfg_key, cfg_value) VALUES
   ('backup_pw',      'BaK-2024-c0ld!'),
   ('admin_portal',   'https://admin.enum.lab'),
   ('helpdesk_phone', '+1-555-0144');
+
+-- Exam part B, second finding: the HR application account. Students discover it through the
+-- note left on the SMB public share (cibles/smb/public/it-migration-note.txt), then read the
+-- cleartext backup password in system_config with it - a credential-reuse chain they prove
+-- themselves. SELECT only, so nobody can mutate the target while proving it.
+-- mysql_native_password for the same reason as root above (Kali ships the MariaDB client).
+CREATE USER IF NOT EXISTS 'hrapp'@'%';
+ALTER USER 'hrapp'@'%' IDENTIFIED WITH mysql_native_password BY 'HrApp-2024-Read7';
+GRANT SELECT ON employees.* TO 'hrapp'@'%';
+FLUSH PRIVILEGES;
